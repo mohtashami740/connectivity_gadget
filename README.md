@@ -13,7 +13,7 @@ A small Windows desktop gadget (C# / WPF, .NET 8) that continuously checks the r
   - **Ping** — ICMP echo;
   - **URL** — HTTP GET (`http://` / `https://`); any response with status < 500 counts as success.
 - **Per-target settings**: optional alias (display name on the gadget), check interval (1–3600 s, default 1), window size (2–600 samples, default 10) and timeout (250–30000 ms, default 1000 ms for ping, 5000 ms for URL). The connection % is the share of successful checks among the last *window size* checks; a check slower than the timeout counts as a failure.
-- **Settings window** (⚙ button or tray menu): add targets with an optional alias (Enter or *Add*), choose mode (Auto / Ping / URL), edit alias, interval, window and timeout per target, remove the selected target, toggle **Always on top**.
+- **Settings window** (⚙ button or tray menu), organized in cards: a target table with column headers where alias, interval, window and timeout are edited inline (with live status and a connection bar per row); an *Add target* section (address, optional alias, mode); and *Options* (**Always on top**). *Remove selected* removes the highlighted row.
 - **System tray icon** with tooltip `Connectivity Gadget vX.Y.Z` and a menu: *Version X.Y.Z* (display only), *Settings*, *Exit*, *Open diagnostics log…*. Double-clicking the icon opens the Settings window (or brings it to the front if it is already open). The app keeps running in the tray until *Exit* is chosen.
 - **Desktop-gadget mode** (Always on top **off**, the default): the gadget stays on the desktop and remains visible after Win+D ("Show desktop"):
   - where Explorer provides a desktop `WorkerW` window, the gadget is hosted inside it, so Win+D does not hide it;

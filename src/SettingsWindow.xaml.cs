@@ -1,6 +1,7 @@
 using System;
 using System.Collections.ObjectModel;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using ConnectivityGadget.Models;
 
@@ -20,6 +21,19 @@ namespace ConnectivityGadget
 
             // Initialize the "Always on top" option from the gadget's current state.
             TopmostCheck.IsChecked = owner?.Topmost == true;
+
+            // Ready to type a new address right away.
+            Loaded += (_, _) => HostInput.Focus();
+        }
+
+        /// <summary>Editing a field inside a row selects that row, so "Remove
+        /// selected" always acts on the row the user is working on.</summary>
+        private void TargetItem_PreviewGotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+        {
+            if (sender is ListBoxItem item && !item.IsSelected)
+            {
+                item.IsSelected = true;
+            }
         }
 
         private void TopmostCheck_Click(object sender, RoutedEventArgs e)
@@ -75,7 +89,15 @@ namespace ConnectivityGadget
         {
             if (TargetList.SelectedItem is PingTargetViewModel vm)
             {
+                int index = _targets.IndexOf(vm);
                 _targets.Remove(vm);
+
+                // Keep a row selected (the next one, or the new last one) so
+                // several targets can be removed in a row.
+                if (_targets.Count > 0)
+                {
+                    TargetList.SelectedIndex = Math.Min(index, _targets.Count - 1);
+                }
 
                 // The gadget stays visible (it shows an empty-state hint when no
                 // targets are left); just persist the change right away.
