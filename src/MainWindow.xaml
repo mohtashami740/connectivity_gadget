@@ -52,7 +52,8 @@
                                          Effect="{Binding GlowEffect}"/>
                                 
                                 <StackPanel Grid.Column="1" Margin="8,0">
-                                    <TextBlock Text="{Binding Host}" Foreground="White" FontSize="12"/>
+                                    <TextBlock Text="{Binding DisplayName}" Foreground="White" FontSize="12"
+                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Host}"/>
                                     <TextBlock Text="{Binding LatencyText}" Foreground="#AAAAAA" FontSize="10"/>
                                 </StackPanel>
                                 

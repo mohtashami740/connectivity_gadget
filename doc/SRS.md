@@ -2,7 +2,7 @@
 
 ## Connectivity Gadget
 
-**Version covered:** 1.6.1
+**Version covered:** 1.7.0
 **Platform:** Microsoft Windows 10/11 (x64), .NET 8 (WPF)
 **Repository:** https://github.com/mohtashami740/connectivity_gadget (source in `src/`)
 
@@ -53,7 +53,7 @@ Standalone WPF application `ConnectivityGadget.exe`, built from `src/Connectivit
 1. Check one or more targets via ICMP ping or HTTP(S) GET.
 2. Show latency and a color-coded status LED per target.
 3. Compute and show a rolling connection percentage with a color-coded progress bar.
-4. Per-target mode, interval, window size and timeout.
+4. Per-target alias (display name), mode, interval, window size and timeout.
 5. Persist settings in `%APPDATA%\ConnectivityGadget\settings.json`.
 6. Run in the system tray with a context menu (Version, Settings, Exit, Open diagnostics log…).
 7. Desktop-gadget behavior: stay visible after Win+D when "Always on top" is off.
@@ -90,17 +90,18 @@ Technical desktop users who want at-a-glance visibility of network/service healt
 |---|---|
 | FR-1.1 | Borderless, transparent-background window (rounded dark panel), width 340 px, height sized to content, not resizable, not shown in the taskbar, draggable with the left mouse button. |
 | FR-1.2 | Header "Connectivity" with a ⚙ button that opens the Settings window. |
-| FR-1.3 | One row per target: status LED, address, latency text, a 50 px progress bar and the connection percentage text. When there are no targets, the gadget stays visible and shows "No targets. Click ⚙ to add an IP, host name or URL." |
+| FR-1.3 | One row per target: status LED, display name (the target's alias if defined, otherwise its address; tooltip shows the address), latency text, a 50 px progress bar and the connection percentage text. When there are no targets, the gadget stays visible and shows "No targets. Click ⚙ to add an IP, host name or URL." |
 | FR-1.4 | LED color after a successful check: green < 50 ms, yellow < 100 ms, orange ≥ 100 ms. After a failed check: red, latency text `Timeout`. Gray before the first check. |
 | FR-1.5 | Connection bar and text color: green = 100 %, yellow ≥ 80 %, red < 80 %. |
 | FR-1.6 | The window carries `WS_EX_TOOLWINDOW` and `WS_EX_NOACTIVATE` (not in Alt+Tab, does not take focus). |
 
 ### 3.3 Targets and Checks (FR-2)
-Each target has an address and four settings:
+Each target has an address and five settings:
 
 | ID | Setting | Range | Default | Notes |
 |---|---|---|---|---|
 | FR-2.1 | Address | string | — | Host/IP, or URL starting with `http://` / `https://` |
+| FR-2.1a | Alias | string, trimmed | empty | Optional display name shown on the gadget instead of the address; empty = show the address. Does not affect checks. |
 | FR-2.2 | Mode | Auto / Ping / URL | Auto | Auto = URL if the address starts with `http(s)://`, otherwise Ping |
 | FR-2.3 | Interval (s) | 1–3600 (clamped) | 1 | |
 | FR-2.4 | Window size (samples) | 2–600 (clamped) | 10 | |
@@ -119,9 +120,9 @@ Check semantics:
 ### 3.4 Settings Window (FR-3)
 | ID | Requirement |
 |---|---|
-| FR-3.1 | Title "Settings", 760×560, minimum 680×480, centered on the gadget, opened modally. |
-| FR-3.2 | Target list (data template, never raw class names) showing per target: LED, address, mode, latency, editable **interval** ("every … s"), editable **window** size, editable **timeout** ("timeout … ms"), and connection %. Interval and window apply while typing; timeout applies when its field loses focus. The list never scrolls horizontally; long addresses are trimmed with an ellipsis. |
-| FR-3.3 | Add row: caption "Address:", text box, mode combo (Auto / Ping / URL), **Add** button (default button; Enter in the text box also adds). Empty input is ignored. A help text on its own line below the add row explains ping vs URL detection. Every control has its own grid row, so nothing overlaps. |
+| FR-3.1 | Title "Settings", 900×560, minimum 820×480, centered on the gadget, opened modally. |
+| FR-3.2 | Target list (data template, never raw class names) showing per target: LED, address, mode, editable **alias**, latency, editable **interval** ("every … s"), editable **window** size, editable **timeout** ("timeout … ms"), and connection %. Interval and window apply while typing; alias and timeout apply when their field loses focus or when the Settings window closes. The list never scrolls horizontally; long addresses are trimmed with an ellipsis. |
+| FR-3.3 | Add row: caption "Address:", text box, optional "alias:" text box, mode combo (Auto / Ping / URL), **Add** button (default button; Enter in the text box also adds). Empty input is ignored. A help text on its own line below the add row explains ping vs URL detection. Every control has its own grid row, so nothing overlaps. |
 | FR-3.4 | **Remove selected** removes the selected target; **Close** closes the window (also Esc). |
 | FR-3.5 | **Always on top** checkbox, initialized from the gadget's state, applied immediately and saved, with a tip that leaving it off keeps the gadget visible after Win+D. |
 | FR-3.6 | Removing a target saves settings immediately. Removing the last target leaves the gadget visible with the empty-state hint (FR-1.3). |
@@ -129,7 +130,7 @@ Check semantics:
 ### 3.5 Persistence (FR-4)
 | ID | Requirement |
 |---|---|
-| FR-4.1 | `%APPDATA%\ConnectivityGadget\settings.json` (System.Text.Json, indented) stores `WindowLeft`, `WindowTop`, `WindowWidth`, `Topmost` and `TargetList` (each: `Address`, `Mode`, `IntervalSeconds`, `WindowSize`, `TimeoutMs`). A missing or 0 `TimeoutMs` (older files) means the mode default. |
+| FR-4.1 | `%APPDATA%\ConnectivityGadget\settings.json` (System.Text.Json, indented) stores `WindowLeft`, `WindowTop`, `WindowWidth`, `Topmost` and `TargetList` (each: `Address`, `Alias`, `Mode`, `IntervalSeconds`, `WindowSize`, `TimeoutMs`). A missing or 0 `TimeoutMs` (older files) means the mode default. |
 | FR-4.2 | On load: if `TargetList` is present it is used as is, **including an empty list** (no targets). If it is absent, a legacy plain-string `Targets` list is migrated. If neither exists, defaults `8.8.8.8` and `1.1.1.1` are used. The legacy list is never written back. |
 | FR-4.3 | A missing or corrupt file falls back to defaults without crashing. |
 | FR-4.4 | Settings are saved when the Settings window closes, when Always on top changes, when a target is removed, on tray Exit, and when the gadget window closes. |
@@ -184,13 +185,15 @@ AppConfig                            (settings.json)
 
 TargetConfig
  ├─ Address : string                 (host/IP or full URL)
+ ├─ Alias : string                   (optional display name; "" = show address)
  ├─ Mode : string                    ("ping", "url"; empty = auto-detect)
  ├─ IntervalSeconds : int            (default 1)
  ├─ WindowSize : int                 (default 10)
  └─ TimeoutMs : int                  (0 = mode default: ping 1000, url 5000)
 
 PingTargetViewModel (runtime only)
- ├─ Host, Mode, IntervalSeconds (1–3600), WindowSize (2–600), TimeoutMs (250–30000)
+ ├─ Host, Alias, DisplayName (alias or host)
+ ├─ Mode, IntervalSeconds (1–3600), WindowSize (2–600), TimeoutMs (250–30000)
  ├─ StatusColor, GlowEffect, LatencyText
  ├─ ConnectionPercent, ConnectionText, LossColor (bar/text color)
  ├─ NextCheckUtc : DateTime          (scheduler)
@@ -219,6 +222,7 @@ PingTargetViewModel (runtime only)
 | D13 | Fallback Win+D handling by desktop-state tracking (WinEvent foreground/minimize hooks) instead of periodic re-hosting attempts | The default Windows 11 layout has no host WorkerW; periodic attempts blocked the UI thread and could loop on a hidden host |
 | D14 | Empty gadget stays visible with a hint instead of hiding | A hidden gadget looked like the app had disappeared and newly added targets stayed invisible |
 | D15 | Per-target timeout, applied via a per-request cancellation token (HttpClient itself never times out) | Different targets need different disconnect detection |
+| D16 | Optional per-target alias used only for display; the address stays the check target and is shown as a tooltip | Friendly names for long URLs/IPs without losing the real address |
 
 ---
 
