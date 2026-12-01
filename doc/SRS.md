@@ -2,7 +2,7 @@
 
 ## Connectivity Gadget
 
-**Version covered:** 1.7.0
+**Version covered:** 1.7.1
 **Platform:** Microsoft Windows 10/11 (x64), .NET 8 (WPF)
 **Repository:** https://github.com/mohtashami740/connectivity_gadget (source in `src/`)
 
@@ -120,11 +120,11 @@ Check semantics:
 ### 3.4 Settings Window (FR-3)
 | ID | Requirement |
 |---|---|
-| FR-3.1 | Title "Settings", 900×560, minimum 820×480, centered on the gadget, opened modally. |
-| FR-3.2 | Target list (data template, never raw class names) showing per target: LED, address, mode, editable **alias**, latency, editable **interval** ("every … s"), editable **window** size, editable **timeout** ("timeout … ms"), and connection %. Interval and window apply while typing; alias and timeout apply when their field loses focus or when the Settings window closes. The list never scrolls horizontally; long addresses are trimmed with an ellipsis. |
-| FR-3.3 | Add row: caption "Address:", text box, optional "alias:" text box, mode combo (Auto / Ping / URL), **Add** button (default button; Enter in the text box also adds). Empty input is ignored. A help text on its own line below the add row explains ping vs URL detection. Every control has its own grid row, so nothing overlaps. |
-| FR-3.4 | **Remove selected** removes the selected target; **Close** closes the window (also Esc). |
-| FR-3.5 | **Always on top** checkbox, initialized from the gadget's state, applied immediately and saved, with a tip that leaving it off keeps the gadget visible after Win+D. |
+| FR-3.1 | Title "Settings", 900×660, minimum 880×560, centered on the gadget, opened modally. Light gray background with a page title and subtitle, and three white rounded "card" sections: **Monitored targets**, **Add target**, **Options**; a **Close** button in the footer. Text boxes are rounded with an accent border on focus; buttons are rounded (primary blue for *Add target*, white secondary for *Close*, red-text for *Remove selected*). Focus starts in the Address box. |
+| FR-3.2 | **Monitored targets** card: title with a target-count badge, a column header row (Address, Alias, Latency, Interval (s), Window, Timeout (ms), Connection) aligned with fixed-width columns in the rows, and one row per target (data template, never raw class names): LED, address with a mode badge, editable **alias**, latency, editable **interval**, **window** and **timeout**, and a slim progress bar with the connection %. Interval and window apply while typing; alias and timeout apply when their field loses focus or when the Settings window closes. Rows highlight on hover; the selected row has a tinted background and a blue left accent; focusing a field in a row selects that row. The list never scrolls horizontally; long addresses are trimmed with an ellipsis (full address in the tooltip). With no targets, the card shows "No targets yet. Add an IP address, host name or URL below." |
+| FR-3.3 | **Add target** card: labeled fields Address, Alias (optional) and Mode (Auto / Ping / URL) and an **Add target** button (default button; Enter in the Address or Alias box also adds). Empty input is ignored. A help text below explains ping vs URL detection and that the alias is display-only. |
+| FR-3.4 | **Remove selected** (in the targets card header, disabled while no row is selected) removes the selected target and selects the next row; **Close** closes the window (also Esc). |
+| FR-3.5 | **Options** card: **Always on top** checkbox, initialized from the gadget's state, applied immediately and saved, with a description that leaving it off keeps the gadget visible after Win+D. |
 | FR-3.6 | Removing a target saves settings immediately. Removing the last target leaves the gadget visible with the empty-state hint (FR-1.3). |
 
 ### 3.5 Persistence (FR-4)
@@ -223,6 +223,7 @@ PingTargetViewModel (runtime only)
 | D14 | Empty gadget stays visible with a hint instead of hiding | A hidden gadget looked like the app had disappeared and newly added targets stayed invisible |
 | D15 | Per-target timeout, applied via a per-request cancellation token (HttpClient itself never times out) | Different targets need different disconnect detection |
 | D16 | Optional per-target alias used only for display; the address stays the check target and is shown as a tooltip | Friendly names for long URLs/IPs without losing the real address |
+| D17 | Settings window restyled with cards, column headers and custom control templates, defined locally in `SettingsWindow.xaml` | A cleaner, more readable Settings window without affecting the gadget's own styles |
 
 ---
 
