@@ -76,7 +76,7 @@ namespace ConnectivityGadget
                 ToolTipText = $"Connectivity Gadget v{AppVersion}",
                 ContextMenu = menu
             };
-            _trayIcon.TrayMouseDoubleClick += (s, e) => ToggleMainWindowVisibility();
+            _trayIcon.TrayMouseDoubleClick += (s, e) => OpenSettingsFromTray();
         }
 
         /// <summary>Draws a simple green signal icon at runtime (no asset needed).</summary>
@@ -109,13 +109,8 @@ namespace ConnectivityGadget
         [DllImport("user32.dll")]
         private static extern bool DestroyIcon(IntPtr handle);
 
-        private void ToggleMainWindowVisibility()
-        {
-            if (IsVisible) Hide();
-            else Show();
-        }
-
-        /// <summary>Opens the Manage Targets window from the tray "Settings" item.</summary>
+        /// <summary>Opens the Settings window from the tray (double-click or the
+        /// "Settings" menu item).</summary>
         public void OpenSettingsFromTray()
         {
             if (!IsVisible) Show();
@@ -246,13 +241,33 @@ namespace ConnectivityGadget
             OpenSettings();
         }
 
+        private SettingsWindow? _settingsWindow;
+
         private void OpenSettings()
         {
-            var settingsWin = new SettingsWindow(Targets, this)
+            // Already open (the tray stays clickable while the modal dialog
+            // runs): bring the existing window to the front instead of
+            // opening a second one.
+            if (_settingsWindow != null)
+            {
+                if (_settingsWindow.WindowState == WindowState.Minimized)
+                    _settingsWindow.WindowState = WindowState.Normal;
+                _settingsWindow.Activate();
+                return;
+            }
+
+            _settingsWindow = new SettingsWindow(Targets, this)
             {
                 Owner = this
             };
-            settingsWin.ShowDialog();
+            try
+            {
+                _settingsWindow.ShowDialog();
+            }
+            finally
+            {
+                _settingsWindow = null;
+            }
             SavePosition();
         }
 

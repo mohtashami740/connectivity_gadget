@@ -8,10 +8,12 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>  <!-- 2 add row -->
+            <RowDefinition Height="Auto"/>  <!-- 3 help text -->
+            <RowDefinition Height="Auto"/>  <!-- 4 action buttons -->
+            <RowDefinition Height="Auto"/>  <!-- 5 separator -->
+            <RowDefinition Height="Auto"/>  <!-- 6 Always on top -->
+            <RowDefinition Height="Auto"/>  <!-- 7 tip -->
         </Grid.RowDefinitions>
 
         <!-- Header -->
@@ -21,6 +23,7 @@
         <!-- Target list with per-target interval/window editing -->
         <ListBox x:Name="TargetList" Grid.Row="1"
                  HorizontalContentAlignment="Stretch" MinHeight="160"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                  BorderBrush="#BBBBBB" BorderThickness="1">
             <ListBox.ItemTemplate>
                 <DataTemplate>
@@ -110,24 +113,24 @@
             <Button Grid.Column="4" Content="Add" Click="Add_Click" Width="90" Height="30"
                     Margin="8,0,0,0" IsDefault="True"/>
         </Grid>
-        <TextBlock Grid.Row="2" Margin="0,46,0,-2" Foreground="Gray" FontSize="11" TextWrapping="Wrap"
+        <TextBlock Grid.Row="3" Margin="0,6,0,0" Foreground="Gray" FontSize="11" TextWrapping="Wrap"
                    Text="Enter an IP/hostname (ping) or a URL such as https://example.com — URLs are detected automatically. Interval, window and timeout are editable per target in the list above."/>
 
         <!-- Action buttons -->
-        <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,26,0,0"
+        <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,12,0,0"
                     HorizontalAlignment="Right">
             <Button Content="Remove selected" Click="Remove_Click" Width="120" Height="30"
                     Margin="0,0,8,0"/>
             <Button Content="Close" Click="Close_Click" Width="90" Height="30" IsCancel="True"/>
         </StackPanel>
 
-        <Separator Grid.Row="4" Margin="0,14,0,10"/>
+        <Separator Grid.Row="5" Margin="0,14,0,10"/>
 
         <!-- Gadget options (moved here from the main window) -->
-        <CheckBox x:Name="TopmostCheck" Grid.Row="5" Content="Always on top"
+        <CheckBox x:Name="TopmostCheck" Grid.Row="6" Content="Always on top"
                   IsChecked="False" Click="TopmostCheck_Click"
                   ToolTip="Keep the gadget above all windows. When disabled it behaves like a desktop gadget and survives Win+D."/>
-        <TextBlock Grid.Row="5" Margin="24,20,0,0" Foreground="Gray" FontSize="11"
+        <TextBlock Grid.Row="7" Margin="20,4,0,0" Foreground="Gray" FontSize="11"
                    TextWrapping="Wrap"
                    Text="Tip: leave unchecked to keep the gadget visible on the desktop, even after pressing Win+D (Show desktop)."/>
     </Grid>

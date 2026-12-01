@@ -2,7 +2,7 @@
 
 ## Connectivity Gadget
 
-**Version covered:** 1.6.0
+**Version covered:** 1.6.1
 **Platform:** Microsoft Windows 10/11 (x64), .NET 8 (WPF)
 **Repository:** https://github.com/mohtashami740/connectivity_gadget (source in `src/`)
 
@@ -120,8 +120,8 @@ Check semantics:
 | ID | Requirement |
 |---|---|
 | FR-3.1 | Title "Settings", 760×560, minimum 680×480, centered on the gadget, opened modally. |
-| FR-3.2 | Target list (data template, never raw class names) showing per target: LED, address, mode, latency, editable **interval** ("every … s"), editable **window** size, editable **timeout** ("timeout … ms"), and connection %. Interval and window apply while typing; timeout applies when its field loses focus. |
-| FR-3.3 | Add row: caption "Address:", text box, mode combo (Auto / Ping / URL), **Add** button (default button; Enter in the text box also adds). Empty input is ignored. A help text explains ping vs URL detection. |
+| FR-3.2 | Target list (data template, never raw class names) showing per target: LED, address, mode, latency, editable **interval** ("every … s"), editable **window** size, editable **timeout** ("timeout … ms"), and connection %. Interval and window apply while typing; timeout applies when its field loses focus. The list never scrolls horizontally; long addresses are trimmed with an ellipsis. |
+| FR-3.3 | Add row: caption "Address:", text box, mode combo (Auto / Ping / URL), **Add** button (default button; Enter in the text box also adds). Empty input is ignored. A help text on its own line below the add row explains ping vs URL detection. Every control has its own grid row, so nothing overlaps. |
 | FR-3.4 | **Remove selected** removes the selected target; **Close** closes the window (also Esc). |
 | FR-3.5 | **Always on top** checkbox, initialized from the gadget's state, applied immediately and saved, with a tip that leaving it off keeps the gadget visible after Win+D. |
 | FR-3.6 | Removing a target saves settings immediately. Removing the last target leaves the gadget visible with the empty-state hint (FR-1.3). |
@@ -139,7 +139,7 @@ Check semantics:
 |---|---|
 | FR-5.1 | A tray icon (a green circle drawn at runtime) is shown with tooltip `Connectivity Gadget vX.Y.Z`. `app.ico` (16/32/48 px) is the executable's icon. |
 | FR-5.2 | Context menu: **Version X.Y.Z** (disabled, display only), **Settings** (shows the gadget if hidden and opens Settings), **Exit** (saves settings, removes the keyboard hook, disposes the tray icon, quits), **Open diagnostics log…** (opens `gadget.log` with the default app, or reports that it does not exist yet). |
-| FR-5.3 | Double-clicking the tray icon toggles gadget visibility. |
+| FR-5.3 | Double-clicking the tray icon opens the Settings window, the same as the **Settings** menu item. If Settings is already open it is brought to the front; a second Settings window is never opened. |
 | FR-5.4 | All displayed versions come from `<Version>` in the csproj (assembly version). |
 
 ### 3.7 Desktop-Gadget Behavior / Win+D (FR-6)
@@ -226,7 +226,7 @@ PingTargetViewModel (runtime only)
 
 | Item | Description |
 |---|---|
-| Win+D relies on undocumented Explorer behavior | Hosting and the fallback (FR-6) depend on Explorer's window structure and foreground behavior, which differ between Windows builds; behavior must be confirmed per build using `gadget.log`. |
+| Win+D relies on undocumented Explorer behavior | Hosting and the fallback (FR-6) depend on Explorer's window structure and foreground behavior, which differ between Windows builds; behavior must be confirmed per build using `gadget.log`. Confirmed on Windows 11 build 26300 (fallback mode): the gadget stays visible after Win+D and drops behind application windows when they are restored. |
 | Desktop click raises the gadget (fallback mode) | Clicking the empty desktop makes it the foreground window, so the gadget is raised above the desktop until another window becomes active — the same as after Win+D. |
 | Explorer restart while hosted | If Explorer is restarted while the gadget is hosted inside its WorkerW, Windows may destroy the gadget window together with its host; the app must then be restarted. |
 
