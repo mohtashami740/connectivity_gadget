@@ -2,223 +2,244 @@
 
 ## Connectivity Gadget
 
-**Version covered:** 1.5.x (current `main` baseline: v1.5.0; pending v1.5.1/v1.5.2 items listed under Roadmap)
-**Platform:** Microsoft Windows 10/11 (x64), .NET (WPF)
-**Repository:** https://github.com/demon740/connectivity_gadget (`public/csharp-project`)
+**Version covered:** 1.6.0
+**Platform:** Microsoft Windows 10/11 (x64), .NET 8 (WPF)
+**Repository:** https://github.com/mohtashami740/connectivity_gadget (source in `src/`)
+
+This document describes the behavior implemented in the current source code. It is not a roadmap: only existing functionality is specified.
 
 ---
 
 ## 1. Introduction
 
 ### 1.1 Purpose
-This SRS describes the requirements for **Connectivity Gadget**, a lightweight Windows desktop gadget that continuously monitors the connectivity of user-defined remote targets (ICMP hosts or HTTP(S) URLs) and displays per-target connection health as a percentage with a progress bar, pinned to the desktop layer so it survives "Show Desktop" (Win+D).
+This SRS describes **Connectivity Gadget**, a lightweight Windows desktop gadget that continuously checks user-defined targets (ICMP hosts or HTTP(S) URLs) and shows per-target latency and a rolling connection percentage with a progress bar.
 
 ### 1.2 Product Scope
-- A small always-available widget window listing monitored targets with live status.
-- A Settings window to add/remove/configure each target independently.
-- A system-tray presence with quick actions (Settings, Exit) and version display.
+- A small gadget window listing monitored targets with live status.
+- A Settings window to add, remove and configure targets and to set options.
+- A system-tray icon with quick actions.
 - Persistent configuration across runs.
-- Diagnostics logging to support field debugging of window-management behavior.
+- A diagnostics log for window-management behavior (Win+D handling).
 
-Out of scope: alerting/notification popups, history charts/graphs, multi-user or networked features, non-Windows platforms.
+Out of scope: alert/notification popups, history charts, configurable thresholds/colors, network or multi-user features, non-Windows platforms.
 
 ### 1.3 Definitions & Acronyms
 | Term | Meaning |
 |---|---|
-| ICMP Ping | Network echo request used to test host reachability |
+| ICMP ping | Network echo request used to test host reachability |
 | URL check | HTTP(S) GET request used to test endpoint availability |
-| Connection % | Percentage of successful checks within a rolling sample window |
-| Window size | Number of most-recent check results considered for the percentage |
-| Interval | Seconds between successive checks for a target |
-| Timeout | Max milliseconds to wait for a reply before counting a failure |
-| WorkerW / Progman | Explorer desktop windows used to host gadget-style windows |
-| Topmost | Window style keeping the window above all others |
+| Sample | The success/failure result of one check |
+| Window size | Maximum number of most-recent samples kept per target |
+| Connection % | Successful samples ÷ samples currently kept × 100 |
+| Interval | Seconds between the starts of successive checks of a target |
+| Timeout | Milliseconds a single check may take before it counts as a failure |
+| Progman / WorkerW / SHELLDLL_DefView | Explorer windows that make up the desktop layer |
+| Topmost | Window style keeping the window above all non-topmost windows |
 
 ### 1.4 References
-- Repository README (project overview, build instructions)
-- Win32 API documentation (`SetParent`, `FindWindowEx`, extended window styles)
-- Hardcodet.NotifyIcon.Wpf NuGet package (tray icon)
+- `README.md` (overview, build instructions)
+- Win32 API documentation (`SetParent`, `SetWindowPos`, `SetWindowsHookEx`, window styles)
+- Hardcodet.NotifyIcon.Wpf (tray icon library)
 
 ---
 
 ## 2. Overall Description
 
 ### 2.1 Product Perspective
-Standalone WPF application (`ConnectivityGadget.exe`). The repository also contains an unrelated web viewer (React/Vite/Tailwind under `src/`); this SRS covers only the C# WPF gadget.
+Standalone WPF application `ConnectivityGadget.exe`, built from `src/ConnectivityGadget.csproj`.
 
 ### 2.2 Product Functions
-1. Monitor one or more remote targets via ICMP ping or HTTP(S) GET.
-2. Compute and display a rolling connection percentage per target.
-3. Show a color-coded progress bar beside each percentage.
-4. Let each target define its own address/mode, interval, window size, and timeout.
-5. Persist settings (`settings.json` under `%LOCALAPPDATA%\ConnectivityGadget\`).
-6. Live in the system tray with a context menu: Version (display-only), Settings, Exit.
-7. Behave as a true desktop gadget: remain visible after Win+D ("Show Desktop").
-8. Optional "Always on top" mode (default **off**), configurable in Settings.
-9. Write diagnostics logs to `%LOCALAPPDATA%\ConnectivityGadget\logs\gadget.log`.
+1. Check one or more targets via ICMP ping or HTTP(S) GET.
+2. Show latency and a color-coded status LED per target.
+3. Compute and show a rolling connection percentage with a color-coded progress bar.
+4. Per-target mode, interval, window size and timeout.
+5. Persist settings in `%APPDATA%\ConnectivityGadget\settings.json`.
+6. Run in the system tray with a context menu (Version, Settings, Exit, Open diagnostics log…).
+7. Desktop-gadget behavior: stay visible after Win+D when "Always on top" is off.
+8. Optional "Always on top" mode (default **off**).
+9. Write a diagnostics log to `%LOCALAPPDATA%\ConnectivityGadget\logs\gadget.log`.
+10. Allow only a single running instance.
 
 ### 2.3 User Characteristics
-Technical desktop users who want at-a-glance visibility of link/service health. Single local user; no authentication.
+Technical desktop users who want at-a-glance visibility of network/service health. Single local user; no authentication.
 
 ### 2.4 Constraints
-- Windows-only (uses Win32 interop, registry-free local storage).
-- .NET WPF; third-party dependency limited to `Hardcodet.NotifyIcon.Wpf`.
-- ICMP requires no elevation on typical networks but may be blocked by firewalls; URL mode is the fallback.
-- Hosting in the desktop layer relies on undocumented Explorer behavior (WorkerW spawning via message `0x052C`); must degrade gracefully.
+- Windows only (Win32 interop).
+- .NET 8 WPF; the only third-party dependency is `Hardcodet.NotifyIcon.Wpf` 2.0.1.
+- ICMP may be blocked by firewalls; URL mode can be used instead.
+- Desktop-layer hosting relies on undocumented Explorer window structure and must degrade gracefully.
 
 ### 2.5 Assumptions & Dependencies
-- Windows Explorer (`explorer.exe`) is running (provides Progman/WorkerW).
+- Windows Explorer (`explorer.exe`) is running.
 - Outbound ICMP/HTTP access exists for meaningful results.
-- System clock is monotonic enough for interval scheduling.
 
 ---
 
 ## 3. Specific Requirements
 
-### 3.1 Main Gadget Window (FR-1)
-| ID | Requirement | Priority |
-|---|---|---|
-| FR-1.1 | Display one row per target: address/label, latency text, connection percent (**not loss percent**), and a horizontal progress bar adjacent to the percent value. | Must |
-| FR-1.2 | Progress bar color coding: green = 100%, yellow ≥ 80%, red < 80%. | Should |
-| FR-1.3 | Check loop ticks every 250 ms; a target is only re-checked when its own next-check deadline has elapsed (per-target cadence). | Must |
-| FR-1.4 | Header includes a ⚙ button opening the Settings window. | Must |
-| FR-1.5 | Window is borderless/tool-window styled, draggable, width ≈ 340 px. | Should |
-| FR-1.6 | Closing/hiding the last target must NOT terminate the app; the app continues in the tray (explicit `ShutdownMode` management). | Must |
-| FR-1.7 | Double-clicking the tray icon toggles gadget visibility. | Should |
-
-### 3.2 Target Model & Checks (FR-2)
-Each target has exactly four user-definable settings plus identity:
-
-| ID | Setting | Type / Range | Default | Notes |
-|---|---|---|---|---|
-| FR-2.1 | Address (URL or host/IP) | string | — | `http(s)://` prefixes auto-detect URL mode |
-| FR-2.2 | Mode | Auto / Ping / URL | Auto | explicit override supported |
-| FR-2.3 | Interval seconds | 1–3600 | 1 | time between checks for this target |
-| FR-2.4 | Window size (samples) | 2–600 | 10 | rolling samples used for connection % |
-| FR-2.5 | Timeout (ms) | e.g. 250–30000 | 5000 (URL) / 1000 (ping legacy) | per-target disconnect detection (added v1.5.1) |
-
-Check semantics:
-- **Ping mode:** ICMP echo; success = any reply within timeout; latency shown in ms.
-- **URL mode:** HTTP GET with `ResponseHeadersRead`; success = response status < 500 within timeout; connection latency shown; timeout/failure counts as a failed sample.
-- **Connection %** = successful samples ÷ current window size × 100, recomputed after every check.
-
-### 3.3 Settings Window (FR-3)
-| ID | Requirement | Priority |
-|---|---|---|
-| FR-3.1 | Title "Settings"; sized so all controls fit (≥ 540×460, MinWidth/MinHeight set). | Must |
-| FR-3.2 | Add control with a **captioned** input ("IP / hostname:") and inline Add button. | Must |
-| FR-3.3 | Target list rendered via DataTemplate showing address + live stats (must never show class names such as `ConnectivityGadget.Models.PingTargetViewModel`). | Must |
-| FR-3.4 | Per-target editable fields: Interval, Window size, Timeout (v1.5.1). Percent/status values are **not** edited here (removed from Settings per review note #1). | Must |
-| FR-3.5 | Buttons: Remove selected, Close — all fully visible and clickable. | Must |
-| FR-3.6 | Options section: "Always on top" checkbox (moved out of gadget header per review), applied immediately and persisted, with explanatory tip about Win+D behavior. | Must |
-| FR-3.7 | Elegant, well-structured layout: grouped sections, aligned columns, tooltips on numeric fields (v1.5.2 redesign). | Should |
-
-### 3.4 Persistence (FR-4)
-| ID | Requirement | Priority |
-|---|---|---|
-| FR-4.1 | `settings.json` stores `Topmost` flag and structured `TargetList` entries (address/mode/interval/window/timeout). | Must |
-| FR-4.2 | Legacy plain-string `Targets` list is read for migration; defaults applied on load, never written back in old format. | Must |
-| FR-4.3 | Invalid/corrupt settings file falls back to defaults without crashing. | Must |
-
-### 3.5 System Tray (FR-5)
-| ID | Requirement | Priority |
-|---|---|---|
-| FR-5.1 | Tray icon present (app.ico, multi-size 16/32/48). | Must |
-| FR-5.2 | Right-click menu: **Version X.Y.Z** (disabled, display-only, read from assembly), **Settings** (opens Settings window), **Exit** (saves settings, shuts down). | Must |
-| FR-5.3 | Tooltip shows "Connectivity Gadget vX.Y.Z". | Should |
-| FR-5.4 | Bumping `<Version>` in csproj automatically updates all displayed versions. | Must |
-
-### 3.6 Desktop-Gadget Behavior — Win+D (FR-6) *(most contested requirement; see §5 decisions)*
-| ID | Requirement | Priority |
-|---|---|---|
-| FR-6.1 | With "Always on top" **off**, pressing Win+D must not hide/minimize the gadget. | Must |
-| FR-6.2 | Implementation approach: host the gadget as a child of a desktop-layer **WorkerW** window (children of the desktop layer are outside explorer's minimize-all set). Set `WS_EX_APPWINDOW` and clear `WS_EX_TOOLWINDOW` **before** `SetParent` so DWM keeps rendering the hosted window. | Must |
-| FR-6.3 | Never parent into Progman itself; use only a WorkerW (spawned via `WM_SPAWN_WORKERW` 0x052C to Progman, then enumerated). | Must |
-| FR-6.4 | If WorkerW hosting fails, fall back to bottom-Z pinning (best effort) and log the failure — do not enter retry loops. | Should |
-| FR-6.5 | Re-attach automatically if the host window is destroyed (e.g., explorer restart) detected via Z-order/style messages, guarded against re-entrancy. | Must |
-| FR-6.6 | Enabling "Always on top" detaches cleanly back to a normal top-level topmost window; Exit/close detaches first to avoid orphaned windows. | Must |
-| FR-6.7 | No flooding of diagnostics log: state dumps rate-limited; pin logic idempotent. | Must |
-
-### 3.7 Diagnostics & Logging (FR-7)
-| ID | Requirement | Priority |
-|---|---|---|
-| FR-7.1 | Session log at `%LOCALAPPDATA%\ConnectivityGadget\logs\gadget.log` with timestamped entries: session start (version, OS), window attach/host events, Win+D detections, failures. | Must |
-| FR-7.2 | Low-level keyboard hook detects Win+D for logging/self-healing; installed and removed with the app lifetime. | Should |
-| FR-7.3 | Key confirmatory log lines: `DoAttach: hosted in WorkerW 0x… visible=True iconic=False`. | Should |
-
-### 3.8 Non-Functional Requirements (NFR)
+### 3.1 Application Lifetime (FR-0)
 | ID | Requirement |
 |---|---|
-| NFR-1 | Lightweight: idle CPU < ~1% with ≤ 20 targets at 1 s intervals; memory footprint typical of a small WPF app. |
-| NFR-2 | UI responsiveness preserved during checks (async I/O, no blocking calls on UI thread). |
-| NFR-3 | Build warning-free (`dotnet build` clean; CS0169 unused-field warnings removed). |
-| NFR-4 | Versioning scheme MAJOR.MINOR.PATCH; feature → minor, fix → patch. |
-| NFR-5 | Graceful degradation: firewall-blocked ping/URL simply reports low %, never crashes. |
-| NFR-6 | All user-visible strings and numbers localized-ready (currently English). |
+| FR-0.1 | Only one instance may run, enforced by the named mutex `ConnectivityGadgetSingleInstance`. A second instance shows "Connectivity Gadget is already running.", creates no gadget window and exits. |
+| FR-0.2 | Only the instance that acquired the mutex releases it on exit. |
+| FR-0.3 | `ShutdownMode` is `OnExplicitShutdown`: hiding or closing windows never ends the process; only tray **Exit** quits. |
+
+### 3.2 Gadget Window (FR-1)
+| ID | Requirement |
+|---|---|
+| FR-1.1 | Borderless, transparent-background window (rounded dark panel), width 340 px, height sized to content, not resizable, not shown in the taskbar, draggable with the left mouse button. |
+| FR-1.2 | Header "Connectivity" with a ⚙ button that opens the Settings window. |
+| FR-1.3 | One row per target: status LED, address, latency text, a 50 px progress bar and the connection percentage text. When there are no targets, the gadget stays visible and shows "No targets. Click ⚙ to add an IP, host name or URL." |
+| FR-1.4 | LED color after a successful check: green < 50 ms, yellow < 100 ms, orange ≥ 100 ms. After a failed check: red, latency text `Timeout`. Gray before the first check. |
+| FR-1.5 | Connection bar and text color: green = 100 %, yellow ≥ 80 %, red < 80 %. |
+| FR-1.6 | The window carries `WS_EX_TOOLWINDOW` and `WS_EX_NOACTIVATE` (not in Alt+Tab, does not take focus). |
+
+### 3.3 Targets and Checks (FR-2)
+Each target has an address and four settings:
+
+| ID | Setting | Range | Default | Notes |
+|---|---|---|---|---|
+| FR-2.1 | Address | string | — | Host/IP, or URL starting with `http://` / `https://` |
+| FR-2.2 | Mode | Auto / Ping / URL | Auto | Auto = URL if the address starts with `http(s)://`, otherwise Ping |
+| FR-2.3 | Interval (s) | 1–3600 (clamped) | 1 | |
+| FR-2.4 | Window size (samples) | 2–600 (clamped) | 10 | |
+| FR-2.4a | Timeout (ms) | 250–30000 (clamped) | 1000 (ping) / 5000 (URL) | Default chosen from the mode when the target is added |
+
+Check semantics:
+
+| ID | Requirement |
+|---|---|
+| FR-2.5 | **Ping mode:** ICMP echo using the target's timeout. Success = reply status `Success`; latency = round-trip time. |
+| FR-2.6 | **URL mode:** HTTP GET (`ResponseHeadersRead`, redirects followed, no cookies, User-Agent `ConnectivityGadget/X.Y.Z`) cancelled after the target's timeout. Success = a response with status code < 500; latency = time to response headers. Timeouts, DNS/connection/TLS errors count as failures. |
+| FR-2.7 | **Scheduling:** a scheduler loop ticks every 250 ms and starts a check for every target that is not already being checked and whose next-check time has passed. The next-check time is set to *start of check + interval* before the check runs. At most one check per target runs at a time; if a check takes longer than the interval, the next one starts right after it finishes. Shortening a target's interval takes effect immediately instead of after the previously scheduled wait. |
+| FR-2.8 | **Connection %:** after each check the result is appended to the target's sample window, the oldest samples beyond the window size are dropped, and the percentage = successful ÷ kept samples × 100 (integer). |
+| FR-2.9 | Sample history belongs to each target instance: removing and re-adding an address, or listing the same address twice, never shares or inherits history. Changing a target's mode clears its history; a result of a check started under the previous mode is discarded. |
+
+### 3.4 Settings Window (FR-3)
+| ID | Requirement |
+|---|---|
+| FR-3.1 | Title "Settings", 760×560, minimum 680×480, centered on the gadget, opened modally. |
+| FR-3.2 | Target list (data template, never raw class names) showing per target: LED, address, mode, latency, editable **interval** ("every … s"), editable **window** size, editable **timeout** ("timeout … ms"), and connection %. Interval and window apply while typing; timeout applies when its field loses focus. |
+| FR-3.3 | Add row: caption "Address:", text box, mode combo (Auto / Ping / URL), **Add** button (default button; Enter in the text box also adds). Empty input is ignored. A help text explains ping vs URL detection. |
+| FR-3.4 | **Remove selected** removes the selected target; **Close** closes the window (also Esc). |
+| FR-3.5 | **Always on top** checkbox, initialized from the gadget's state, applied immediately and saved, with a tip that leaving it off keeps the gadget visible after Win+D. |
+| FR-3.6 | Removing a target saves settings immediately. Removing the last target leaves the gadget visible with the empty-state hint (FR-1.3). |
+
+### 3.5 Persistence (FR-4)
+| ID | Requirement |
+|---|---|
+| FR-4.1 | `%APPDATA%\ConnectivityGadget\settings.json` (System.Text.Json, indented) stores `WindowLeft`, `WindowTop`, `WindowWidth`, `Topmost` and `TargetList` (each: `Address`, `Mode`, `IntervalSeconds`, `WindowSize`, `TimeoutMs`). A missing or 0 `TimeoutMs` (older files) means the mode default. |
+| FR-4.2 | On load: if `TargetList` is present it is used as is, **including an empty list** (no targets). If it is absent, a legacy plain-string `Targets` list is migrated. If neither exists, defaults `8.8.8.8` and `1.1.1.1` are used. The legacy list is never written back. |
+| FR-4.3 | A missing or corrupt file falls back to defaults without crashing. |
+| FR-4.4 | Settings are saved when the Settings window closes, when Always on top changes, when a target is removed, on tray Exit, and when the gadget window closes. |
+
+### 3.6 System Tray (FR-5)
+| ID | Requirement |
+|---|---|
+| FR-5.1 | A tray icon (a green circle drawn at runtime) is shown with tooltip `Connectivity Gadget vX.Y.Z`. `app.ico` (16/32/48 px) is the executable's icon. |
+| FR-5.2 | Context menu: **Version X.Y.Z** (disabled, display only), **Settings** (shows the gadget if hidden and opens Settings), **Exit** (saves settings, removes the keyboard hook, disposes the tray icon, quits), **Open diagnostics log…** (opens `gadget.log` with the default app, or reports that it does not exist yet). |
+| FR-5.3 | Double-clicking the tray icon toggles gadget visibility. |
+| FR-5.4 | All displayed versions come from `<Version>` in the csproj (assembly version). |
+
+### 3.7 Desktop-Gadget Behavior / Win+D (FR-6)
+| ID | Requirement |
+|---|---|
+| FR-6.1 | With Always on top **off**, the gadget stays visible after Win+D. Two mechanisms are used: desktop hosting (FR-6.2) where possible, otherwise desktop-state tracking (FR-6.4). The first hosting attempt is deferred until the application is idle after the window is created. |
+| FR-6.2 | **Hosting:** find a top-level, **visible** `WorkerW` that owns a `SHELLDLL_DefView` child, `SetParent` the gadget into it, change `WS_POPUP` to `WS_CHILD`, and keep the same screen position. `WS_EX_TOOLWINDOW`/`WS_EX_NOACTIVATE` are kept. |
+| FR-6.3 | The gadget is never parented into `Progman` itself (Show desktop toggles Progman's visibility). |
+| FR-6.4 | **Fallback (no suitable WorkerW):** the gadget is placed directly above the window showing the desktop icons (below all normal windows). A WinEvent hook on foreground changes raises it to topmost (without activation) while `Progman` or a `WorkerW` is the foreground window, and returns it above the desktop icons as soon as any other window becomes the foreground window. A second WinEvent hook on minimize of this process's windows immediately restores the gadget without activating it. |
+| FR-6.5 | **Retries without blocking:** no sleeps or polling loops on the UI thread. Hosting is retried once per second for up to 5 s after a failed first attempt, and again on Win+D, on Explorer restart (`TaskbarCreated` message), when the gadget is shown again, and when Always on top is turned off. A gadget hidden from the tray is never shown by these retries. Only the first consecutive hosting failure is logged. |
+| FR-6.6 | **Host check:** while hosted, at most once per second on a window-position change, the gadget verifies that its parent is still the host and that the host exists and is visible. Otherwise it detaches (deferred, outside the message handler) and re-hosts; hidden WorkerWs are never selected, so it cannot loop on the same hidden host — it uses the fallback instead. Attach/detach are guarded against re-entrancy. |
+| FR-6.7 | **Win+D keyboard hook:** a low-level keyboard hook detects Win+D. If hosted, the event is only logged. Otherwise hosting is retried and, 400 ms later, the gadget un-minimizes itself if needed and re-evaluates the desktop state (FR-6.4). |
+| FR-6.8 | Turning Always on top **on** detaches the gadget to a top-level `WS_POPUP` window at the same screen position and makes it topmost; the fallback tracking is inactive in this mode. Turning it off re-attaches. Closing the window detaches first and removes the WinEvent hooks. |
+
+### 3.8 Diagnostics & Logging (FR-7)
+| ID | Requirement |
+|---|---|
+| FR-7.1 | Log file `%LOCALAPPDATA%\ConnectivityGadget\logs\gadget.log`, recreated at each start, lines prefixed with time (ms) and thread id. |
+| FR-7.2 | Logged events include: session start (version, OS, 64-bit), WinEvent hook installation, window state dumps (styles, visibility, minimized, rect, Z-order position) before/after attach and after Always on top changes, attach/detach results (e.g. `DoAttach: hosted in WorkerW 0x… visible=True iconic=False`), the first hosting failure, host lost/hidden re-hosts, fallback raise/lower and self-restore events, Explorer restarts, Win+D detections, Exit. |
+| FR-7.3 | The keyboard hook is installed when the gadget window is created and removed on tray Exit. It never blocks or throws into the hook chain. |
+
+### 3.9 Non-Functional Requirements (NFR)
+| ID | Requirement |
+|---|---|
+| NFR-1 | Lightweight: low idle CPU and a memory footprint typical of a small WPF app. |
+| NFR-2 | Network checks are asynchronous, and window management never sleeps or polls on the UI thread. |
+| NFR-3 | The project builds with `dotnet build` without errors or warnings. |
+| NFR-4 | Versioning MAJOR.MINOR.PATCH; feature → minor, fix → patch. |
+| NFR-5 | Unreachable or firewall-blocked targets are reported as failures (low %), never crash the app. |
 
 ---
 
 ## 4. Data Model
 
 ```
-AppConfig
- ├─ Topmost : bool (default false)
- └─ TargetList : List<TargetConfig>
+AppConfig                            (settings.json)
+ ├─ WindowLeft, WindowTop : double   (default 100, 100)
+ ├─ WindowWidth : double             (default 340)
+ ├─ Topmost : bool                   (default false)
+ ├─ TargetList : List<TargetConfig>? (null = never saved)
+ └─ Targets : List<string>?          (legacy, read only)
 
 TargetConfig
- ├─ Address : string          (host/IP or full URL)
- ├─ Mode : string             ("", "ping", "url"; empty = auto-detect)
- ├─ IntervalSeconds : int     (1–3600, default 1)
- ├─ WindowSize : int          (2–600, default 10)
- └─ TimeoutMs : int           (per-target, added v1.5.1; default 5000)
+ ├─ Address : string                 (host/IP or full URL)
+ ├─ Mode : string                    ("ping", "url"; empty = auto-detect)
+ ├─ IntervalSeconds : int            (default 1)
+ ├─ WindowSize : int                 (default 10)
+ └─ TimeoutMs : int                  (0 = mode default: ping 1000, url 5000)
 
-PingTargetViewModel (runtime)
- ├─ Host, LatencyText, StatusColor
- ├─ ConnectionPercent : double (rolling success %)
- ├─ NextCheckUtc : DateTime    (per-target schedule)
- └─ sample ring buffer sized by WindowSize
+PingTargetViewModel (runtime only)
+ ├─ Host, Mode, IntervalSeconds (1–3600), WindowSize (2–600), TimeoutMs (250–30000)
+ ├─ StatusColor, GlowEffect, LatencyText
+ ├─ ConnectionPercent, ConnectionText, LossColor (bar/text color)
+ ├─ NextCheckUtc : DateTime          (scheduler)
+ ├─ IsChecking : bool                (one check at a time)
+ └─ Samples : Queue<bool>            (rolling window, per instance)
 ```
 
-Storage file: `%LOCALAPPDATA%\ConnectivityGadget\settings.json` (System.Text.Json).
-
 ---
 
-## 5. Decision Log (from development history)
+## 5. Design Decisions
 
-| # | Decision | Rationale / Outcome |
+| # | Decision | Rationale |
 |---|---|---|
-| D1 | Show **connection %** instead of loss %, with adjacent progress bar | User request; clearer "good news" metric |
-| D2 | Topmost becomes a user option, default **off** | True gadget UX prefers desktop layer |
-| D3 | Settings ListBox uses explicit DataTemplate | Fixed raw class-name rendering bug |
-| D4 | Tray via `Hardcodet.NotifyIcon.Wpf` + generated multi-res `app.ico` | Reliable WPF tray support; menu = Version/Settings/Exit |
-| D5 | App shutdown mode managed explicitly; tray Exit is the only real quit | Removing all targets previously killed the app |
-| D6 | Version single-sourced from csproj `<Version>`, surfaced in tray menu/tooltip | Manual bumps: 1.3.0 → 1.5.0 |
-| D7 | **Win+D strategy evolution:** detect-and-undo (v1.3.4–1.3.9) → prevent-by-desktop-hosting (v1.4.1+) | Detection failed because modern explorer minimizes without interceptable messages; canonical gadget technique is WorkerW child hosting |
-| D8 | Bug lessons codified: correct `FindWindow` class-vs-title args (v1.3.7); guard pin re-entrancy loops (v1.3.8); minimized windows still report `IsWindowVisible==true` (v1.3.9); `SetParent`'d WS_POPUP windows need `WS_EX_APPWINDOW` or DWM stops painting (v1.4.3); never parent into Progman, only WorkerW (v1.4.4) | Each was a root cause found via diagnostics logs |
-| D9 | Checks dispatch per target: ICMP vs HttpClient; success = reply / status < 500 | Supports both host and service monitoring |
-| D10 | Structured `TargetConfig` persistence with legacy-list migration | Backward compatibility with pre-1.5 settings |
-| D11 | Percent display removed from Settings; info text rearranged; per-target Timeout added (4 settings per target) | Review notes on v1.5.0 |
-| D12 | Workflow: every change ships as PR → squash-merge to `main`; branch cleanup after merge; PAT revoked after each session | Repo hygiene + security (tokens were shared in chat twice — revocation repeatedly flagged) |
-| D13 | Verification limitation accepted: sandbox is Linux/no .NET SDK, so builds run on the user's Windows machine; fixes validated via code inspection + user-run diagnostics logs | Explains repeated iteration cycles on Win+D |
+| D1 | Show connection % (not loss %) with an adjacent progress bar | Clearer "good news" metric |
+| D2 | Always on top is an option, default off | A desktop gadget belongs in the desktop layer |
+| D3 | Settings list uses an explicit DataTemplate | Fixed raw class-name rendering |
+| D4 | Tray via `Hardcodet.NotifyIcon.Wpf` | Reliable WPF tray support |
+| D5 | Explicit shutdown; tray Exit is the only real quit | Removing all targets previously killed the app |
+| D6 | Version single-sourced from csproj `<Version>` | No manual version strings |
+| D7 | Win+D: prevent by desktop hosting rather than detect-and-undo, with the keyboard-hook restore only as a fallback | Explorer minimizes windows without interceptable messages; hosting is the classic gadget technique |
+| D8 | Never parent into Progman; only into a WorkerW owning `SHELLDLL_DefView`. No `WM_SPAWN_WORKERW` (0x052C) and no `WS_EX_APPWINDOW` change | Parenting into Progman made the gadget invisible; the spawn message does not produce a host on current Windows builds |
+| D9 | Ping vs HTTP checks per target; HTTP success = status < 500 | Supports both host and service monitoring |
+| D10 | Structured `TargetConfig` persistence with legacy-list migration; an empty saved list is respected | Backward compatibility; removing all targets must persist |
+| D11 | Next check scheduled before the check runs, one check in flight per target, history stored per target instance | Prevents overlapping checks from skewing the percentage and cross-target history leaks |
+| D12 | Main window created in `App.OnStartup` after the single-instance check (no `StartupUri`) | A second instance must not create a window or release a mutex it does not own |
+| D13 | Fallback Win+D handling by desktop-state tracking (WinEvent foreground/minimize hooks) instead of periodic re-hosting attempts | The default Windows 11 layout has no host WorkerW; periodic attempts blocked the UI thread and could loop on a hidden host |
+| D14 | Empty gadget stays visible with a hint instead of hiding | A hidden gadget looked like the app had disappeared and newly added targets stayed invisible |
+| D15 | Per-target timeout, applied via a per-request cancellation token (HttpClient itself never times out) | Different targets need different disconnect detection |
 
 ---
 
-## 6. Known Issues & Roadmap
+## 6. Known Issues
 
-| Item | Status |
+| Item | Description |
 |---|---|
-| v1.5.1 — per-target Timeout, Settings info-text rearrangement, remove percent from Settings | Implemented in workspace; push/merge to GitHub was unreliable — **verify on origin/main before release** |
-| v1.5.2 — Settings window visual redesign (grouped sections, captions, tooltips) | Requested; implementation pending confirmation |
-| Win+D hiding persists on some Windows builds (user reported through v1.4.2 era; v1.4.3/v1.4.4 target it) | Needs final field confirmation on user's Windows 11 26300 build; rely on `gadget.log` evidence |
-| Future ideas | Configurable thresholds/colors, per-target pause, startup-with-Windows option, latency sparkline |
+| Win+D relies on undocumented Explorer behavior | Hosting and the fallback (FR-6) depend on Explorer's window structure and foreground behavior, which differ between Windows builds; behavior must be confirmed per build using `gadget.log`. |
+| Desktop click raises the gadget (fallback mode) | Clicking the empty desktop makes it the foreground window, so the gadget is raised above the desktop until another window becomes active — the same as after Win+D. |
+| Explorer restart while hosted | If Explorer is restarted while the gadget is hosted inside its WorkerW, Windows may destroy the gadget window together with its host; the app must then be restarted. |
 
 ---
 
-## 7. Acceptance Criteria (release checklist)
-1. `dotnet build` completes with zero errors/warnings.
-2. Tray menu shows correct version matching csproj.
-3. Add target as IP (ping) and as URL → both show live % + colored bars.
-4. Change interval/window/timeout on target A → target B unaffected.
-5. Remove all targets → app still alive in tray; Exit quits cleanly and saves settings.
-6. "Always on top" off → press Win+D → gadget remains visible; log shows successful WorkerW hosting.
-7. Restart app → all targets and options restored from `settings.json` (including migrated legacy lists).
+## 7. Acceptance Criteria
+1. `dotnet build` completes with zero errors and warnings.
+2. The tray tooltip and menu show the version from the csproj.
+3. Starting a second instance shows the "already running" message and exits without error; the first instance keeps running.
+4. Adding an IP (ping) and a URL both show live latency, % and colored bars.
+5. With an unreachable URL (interval 1 s), the target's percentage drops by one sample per completed check (no burst of failures). Changing the target's timeout changes how long each failed check takes.
+6. Changing interval/window on target A does not affect target B; removing and re-adding an address starts from an empty history.
+7. Removing all targets leaves the gadget visible with the empty-state hint; after Exit and restart, no targets are loaded (defaults are not restored).
+8. Exit quits cleanly and saves settings; restart restores position, Always on top and targets including timeouts (legacy `Targets` lists are migrated).
+9. With Always on top off, after Win+D the gadget is visible, and `gadget.log` shows either successful WorkerW hosting or the fallback raise/self-restore messages. Activating another window afterwards puts the gadget back behind it.
+10. Dragging the gadget while it is not hosted causes no UI stalls, and `gadget.log` contains no repeated once-per-second hosting messages.

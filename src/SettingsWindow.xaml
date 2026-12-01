@@ -1,8 +1,8 @@
 <Window x:Class="ConnectivityGadget.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Settings" Height="560" Width="640"
-        MinHeight="480" MinWidth="560"
+        Title="Settings" Height="560" Width="760"
+        MinHeight="480" MinWidth="680"
         WindowStartupLocation="CenterOwner">
     <Grid Margin="16">
         <Grid.RowDefinitions>
@@ -28,6 +28,7 @@
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="Auto"/>
@@ -63,7 +64,18 @@
                                      Width="40" Height="22" VerticalContentAlignment="Center"
                                      TextAlignment="Center" ToolTip="Number of recent checks used for the connection % (2-600)"/>
                         </StackPanel>
-                        <TextBlock Grid.Column="5" Text="{Binding ConnectionText}" FontWeight="Bold"
+                        <!-- Timeout (ms) for one check -->
+                        <StackPanel Grid.Column="5" Orientation="Horizontal" VerticalAlignment="Center"
+                                    Margin="0,0,8,0">
+                            <TextBlock Text="timeout" Foreground="Gray" FontSize="11"
+                                       VerticalAlignment="Center" Margin="0,0,4,0"/>
+                            <TextBox Text="{Binding TimeoutMs, UpdateSourceTrigger=LostFocus}"
+                                     Width="50" Height="22" VerticalContentAlignment="Center"
+                                     TextAlignment="Center" ToolTip="Timeout in milliseconds for one check (250-30000); slower replies count as failures. Applied when the field loses focus."/>
+                            <TextBlock Text="ms" Foreground="Gray" FontSize="11"
+                                       VerticalAlignment="Center" Margin="2,0,0,0"/>
+                        </StackPanel>
+                        <TextBlock Grid.Column="6" Text="{Binding ConnectionText}" FontWeight="Bold"
                                    FontSize="12" VerticalAlignment="Center" MinWidth="36"
                                    TextAlignment="Right"/>
                     </Grid>
@@ -99,7 +111,7 @@
                     Margin="8,0,0,0" IsDefault="True"/>
         </Grid>
         <TextBlock Grid.Row="2" Margin="0,46,0,-2" Foreground="Gray" FontSize="11" TextWrapping="Wrap"
-                   Text="Enter an IP/hostname (ping) or a URL such as https://example.com — URLs are detected automatically. Interval and window are editable per target in the list above."/>
+                   Text="Enter an IP/hostname (ping) or a URL such as https://example.com — URLs are detected automatically. Interval, window and timeout are editable per target in the list above."/>
 
         <!-- Action buttons -->
         <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,26,0,0"

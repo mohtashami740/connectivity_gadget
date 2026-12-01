@@ -1,82 +1,84 @@
 # Connectivity Gadget
 
-A Windows 11 desktop gadget for monitoring network connectivity, along with an interactive web-based project viewer that showcases the full C#/WPF source code.
-
-This repository contains two parts:
-
-1. **Web Viewer (root)** — A React + TypeScript + Vite single-page app that presents the Connectivity Gadget project: feature overview, README, a browsable file tree, and syntax-highlighted source code with one-click copy.
-2. **C# WPF Application (`public/csharp-project/`)** — The actual Connectivity Gadget: a transparent, always-on-top desktop gadget that pings configured targets and displays latency and packet-loss status.
+A small Windows desktop gadget (C# / WPF, .NET 8) that continuously checks the reachability of user-defined targets — hosts/IPs via ICMP ping or web endpoints via HTTP(S) GET — and shows the live latency and a rolling connection percentage for each one.
 
 ## Features
 
-### Desktop Gadget (C# / WPF)
-- Transparent, always-on-top overlay hidden from the taskbar and Alt+Tab
-- Color-coded LED status based on latency to each ping target
-- Rolling 10-second packet loss percentage
-- Immune to Win+D (Show Desktop)
-- Position and settings persisted to `%APPDATA%\ConnectivityGadget\settings.json`
-- Default targets: `8.8.8.8` (Google DNS) and `1.1.1.1` (Cloudflare DNS)
+- **Borderless, semi-transparent gadget window** (≈ 340 px wide), draggable anywhere, hidden from the taskbar and Alt+Tab.
+- **One row per target** (or a hint to add targets when the list is empty) showing:
+  - a status LED colored by latency: green < 50 ms, yellow < 100 ms, orange ≥ 100 ms, red on timeout/failure;
+  - the address and the last latency (or `Timeout`);
+  - a **connection percentage** with a progress bar: green = 100 %, yellow ≥ 80 %, red < 80 %.
+- **Two check modes**, auto-detected from the address or chosen explicitly:
+  - **Ping** — ICMP echo;
+  - **URL** — HTTP GET (`http://` / `https://`); any response with status < 500 counts as success.
+- **Per-target settings**: check interval (1–3600 s, default 1), window size (2–600 samples, default 10) and timeout (250–30000 ms, default 1000 ms for ping, 5000 ms for URL). The connection % is the share of successful checks among the last *window size* checks; a check slower than the timeout counts as a failure.
+- **Settings window** (⚙ button or tray menu): add targets (Enter or *Add*), choose mode (Auto / Ping / URL), edit interval, window and timeout per target, remove the selected target, toggle **Always on top**.
+- **System tray icon** with tooltip `Connectivity Gadget vX.Y.Z` and a menu: *Version X.Y.Z* (display only), *Settings*, *Exit*, *Open diagnostics log…*. Double-click toggles the gadget's visibility. The app keeps running in the tray until *Exit* is chosen.
+- **Desktop-gadget mode** (Always on top **off**, the default): the gadget stays on the desktop and remains visible after Win+D ("Show desktop"):
+  - where Explorer provides a desktop `WorkerW` window, the gadget is hosted inside it, so Win+D does not hide it;
+  - otherwise (typical on Windows 11) it sits just above the desktop icons, is raised above the desktop while the desktop is the active window (as after Win+D), drops back as soon as another window becomes active, and immediately un-minimizes itself if Explorer minimizes it.
+- **Single instance** — starting a second copy shows "Connectivity Gadget is already running."
+- **Persistent settings** — window position/width, Always on top and the target list.
+- **Diagnostics log** of window-management events (attach/detach, Win+D detection).
 
-### Web Project Viewer
-- Feature cards summarizing the gadget's capabilities
-- Toggleable README view
-- File tree navigation across all project source files
-- Syntax highlighting (C#, XAML/XML, Markdown) with line numbers and copy-to-clipboard
+Default targets on first run: `8.8.8.8` and `1.1.1.1` (ping).
 
-## Tech Stack
+## Requirements
 
-| Layer | Technologies |
-| --- | --- |
-| Web Viewer | React 18, TypeScript, Vite 6, Tailwind CSS 4, react-syntax-highlighter |
-| Desktop App | C#, .NET 8, WPF, System.Text.Json |
+- Windows 10 or 11 (x64)
+- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) to build
+- NuGet dependency: `Hardcodet.NotifyIcon.Wpf` 2.0.1 (restored automatically)
 
-## Getting Started (Web Viewer)
-
-Requires Node.js 18+.
-
-```bash
-npm install
-npm run dev        # start dev server at http://localhost:3000
-npm run build      # production build to dist/
-npm run typecheck  # TypeScript type checking (tsc --noEmit)
-```
-
-## Building the Desktop Application
-
-Requires Windows 10/11 and the .NET 8.0 SDK.
+## Build and run
 
 ```bash
-cd public/csharp-project
+cd src
 dotnet build -c Release
 dotnet run
 ```
 
-See [`public/csharp-project/README.md`](public/csharp-project/README.md) for details.
+The version shown in the tray is taken from `<Version>` in `src/ConnectivityGadget.csproj`.
 
-## Project Structure
+## Files written by the app
+
+| File | Content |
+| --- | --- |
+| `%APPDATA%\ConnectivityGadget\settings.json` | Window position/width, `Topmost`, `TargetList` (address, mode, interval, window size, timeout). Older files containing a plain `Targets` string list are migrated on load; a missing timeout uses the mode default. A corrupt file falls back to defaults. |
+| `%LOCALAPPDATA%\ConnectivityGadget\logs\gadget.log` | Diagnostics log, recreated on each start. |
+
+Settings are saved when the Settings window closes, when *Always on top* is toggled, when a target is removed, and on *Exit*.
+
+## Project structure
 
 ```
 .
-├── index.html                  # Web viewer entry HTML
-├── package.json                # Web viewer dependencies & scripts
-├── vite.config.js              # Vite config (React + Tailwind, port 3000)
-├── tsconfig.json               # TypeScript configuration
-├── src/
-│   ├── main.tsx                # React bootstrap
-│   ├── App.tsx                 # Viewer UI: header, features, file tree, code viewer
-│   ├── index.css               # Global styles (Tailwind)
-│   └── data/projectFiles.ts    # Embedded source files shown in the viewer
-└── public/
-    └── csharp-project/         # The C# WPF Connectivity Gadget application
-        ├── ConnectivityGadget.csproj
-        ├── App.xaml / App.xaml.cs
-        ├── MainWindow.xaml / MainWindow.xaml.cs
-        ├── SettingsWindow.xaml / SettingsWindow.xaml.cs
-        ├── Models/PingTargetViewModel.cs
-        ├── Services/PingService.cs
-        ├── Services/SettingsService.cs
-        └── Styles/GadgetStyles.xaml
+├── README.md
+├── doc/
+│   └── SRS.md                      # Software Requirements Specification
+└── src/
+    ├── ConnectivityGadget.csproj   # .NET 8 WPF project, version number
+    ├── app.ico                     # Application (exe) icon, 16/32/48 px
+    ├── App.xaml / App.xaml.cs      # Startup, single-instance mutex, shutdown handling
+    ├── MainWindow.xaml / .cs       # Gadget window, tray icon, check scheduler, save/load
+    ├── SettingsWindow.xaml / .cs   # Target management and options
+    ├── Models/
+    │   ├── PingTargetViewModel.cs  # Per-target runtime state and display values
+    │   └── TargetConfig.cs         # Persisted target definition, URL auto-detection
+    ├── Services/
+    │   ├── PingService.cs          # ICMP / HTTP checks and rolling connection %
+    │   ├── SettingsService.cs      # settings.json load/save and legacy migration
+    │   ├── GadgetWindowHelper.cs   # Desktop hosting / Win+D handling
+    │   └── GadgetLog.cs            # Diagnostics log and Win+D keyboard hook
+    └── Styles/
+        └── GadgetStyles.xaml       # Shared styles (icon button)
 ```
+
+## Known limitations
+
+- **Win+D handling relies on undocumented Explorer behavior** and has to be confirmed on each Windows build; `gadget.log` records which mechanism was used (`DoAttach: hosted in WorkerW …` or the fallback messages).
+- In the fallback mode, clicking on the empty desktop also raises the gadget above the desktop until another window becomes active (the same thing that happens after Win+D).
+- If Explorer is restarted while the gadget is hosted inside its `WorkerW`, Windows may destroy the gadget window together with its host; restart the app in that case.
 
 ## License
 

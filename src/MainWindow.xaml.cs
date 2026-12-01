@@ -156,19 +156,6 @@ namespace ConnectivityGadget
             }
         }
 
-        /// <summary>
-        /// Called when the main window would be closed (e.g. all targets removed
-        /// in Settings): instead of actually closing, hide it and keep running
-        /// in the system tray. The app uses ShutdownMode.OnExplicitShutdown, so
-        /// hiding the window never shuts the process down.
-        /// </summary>
-        public void KeepRunningInTray()
-        {
-            ((App)Application.Current).IsTrayActive = true;
-            SavePosition();
-            Hide();
-        }
-
         protected override void OnSourceInitialized(EventArgs e)
         {
             base.OnSourceInitialized(e);
@@ -224,6 +211,7 @@ namespace ConnectivityGadget
                     Mode = target.EffectiveMode,
                     IntervalSeconds = target.IntervalSeconds,
                     WindowSize = target.WindowSize,
+                    TimeoutMs = target.EffectiveTimeoutMs,
                 };
                 Targets.Add(vm);
             }
@@ -238,7 +226,8 @@ namespace ConnectivityGadget
                 // Per-target scheduling: each target is only checked once its own
                 // interval has elapsed since its last check. The loop ticks at a
                 // fine granularity so intervals as low as 1s are honored.
-                var due = Targets.Where(t => t.NextCheckUtc <= DateTime.UtcNow).ToList();
+                var now = DateTime.UtcNow;
+                var due = Targets.Where(t => !t.IsChecking && t.NextCheckUtc <= now).ToList();
                 foreach (var target in due)
                 {
                     _ = _pingService.CheckAsync(target);
@@ -284,24 +273,24 @@ namespace ConnectivityGadget
             base.OnClosed(e);
         }
 
-        private void SavePosition()
+        /// <summary>Saves window position, options and the target list.</summary>
+        public void SavePosition()
         {
             var config = _settingsService.Load();
             config.WindowLeft = Left;
             config.WindowTop = Top;
             config.WindowWidth = Width;
             config.Topmost = Topmost;
-            config.TargetList.Clear();
-            foreach (var t in Targets)
+            // Always write a list (possibly empty) so that "no targets" is
+            // persisted and not replaced by the defaults on the next start.
+            config.TargetList = Targets.Select(t => new TargetConfig
             {
-                config.TargetList.Add(new TargetConfig
-                {
-                    Address = t.Host,
-                    Mode = t.Mode,
-                    IntervalSeconds = t.IntervalSeconds,
-                    WindowSize = t.WindowSize,
-                });
-            }
+                Address = t.Host,
+                Mode = t.Mode,
+                IntervalSeconds = t.IntervalSeconds,
+                WindowSize = t.WindowSize,
+                TimeoutMs = t.TimeoutMs,
+            }).ToList();
             _settingsService.Save(config);
         }
     }
