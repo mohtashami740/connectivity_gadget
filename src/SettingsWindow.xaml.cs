@@ -62,10 +62,12 @@ namespace ConnectivityGadget
             var vm = new PingTargetViewModel(address)
             {
                 Mode = mode,
+                Alias = AliasInput.Text,
                 TimeoutMs = TargetConfig.DefaultTimeoutMs(mode),
             };
             _targets.Add(vm);
             HostInput.Clear();
+            AliasInput.Clear();
             HostInput.Focus();
         }
 
@@ -87,6 +89,18 @@ namespace ConnectivityGadget
         private void Close_Click(object sender, RoutedEventArgs e)
         {
             Close();
+        }
+
+        protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+        {
+            // Alias and timeout fields commit on LostFocus. Closing with Esc or
+            // the title-bar X does not move focus, so push a pending edit now
+            // so it is not lost (the gadget saves settings after this closes).
+            if (Keyboard.FocusedElement is System.Windows.Controls.TextBox box)
+            {
+                box.GetBindingExpression(System.Windows.Controls.TextBox.TextProperty)?.UpdateSource();
+            }
+            base.OnClosing(e);
         }
     }
 }

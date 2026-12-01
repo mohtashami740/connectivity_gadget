@@ -203,6 +203,7 @@ namespace ConnectivityGadget
             {
                 var vm = new PingTargetViewModel(target.Address)
                 {
+                    Alias = target.Alias ?? "",
                     Mode = target.EffectiveMode,
                     IntervalSeconds = target.IntervalSeconds,
                     WindowSize = target.WindowSize,
@@ -301,6 +302,7 @@ namespace ConnectivityGadget
             config.TargetList = Targets.Select(t => new TargetConfig
             {
                 Address = t.Host,
+                Alias = t.Alias,
                 Mode = t.Mode,
                 IntervalSeconds = t.IntervalSeconds,
                 WindowSize = t.WindowSize,

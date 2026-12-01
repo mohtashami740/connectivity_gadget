@@ -10,6 +10,7 @@ namespace ConnectivityGadget.Models
     public class PingTargetViewModel : INotifyPropertyChanged
     {
         private string _host = "";
+        private string _alias = "";
         private string _mode = "ping";
         private int _intervalSeconds = 1;
         private int _windowSize = 10;
@@ -39,8 +40,23 @@ namespace ConnectivityGadget.Models
         public string Host
         {
             get => _host;
-            set { _host = value; OnPropertyChanged(nameof(Host)); }
+            set { _host = value; OnPropertyChanged(nameof(Host)); OnPropertyChanged(nameof(DisplayName)); }
         }
+
+        /// <summary>Optional user-defined name for this target (trimmed).</summary>
+        public string Alias
+        {
+            get => _alias;
+            set
+            {
+                _alias = value?.Trim() ?? "";
+                OnPropertyChanged(nameof(Alias));
+                OnPropertyChanged(nameof(DisplayName));
+            }
+        }
+
+        /// <summary>Text shown on the gadget: the alias if defined, else the address.</summary>
+        public string DisplayName => string.IsNullOrEmpty(_alias) ? _host : _alias;
 
         /// <summary>"ping" (ICMP) or "url" (HTTP GET). URL mode is auto-detected
         /// for addresses starting with http:// or https://.</summary>

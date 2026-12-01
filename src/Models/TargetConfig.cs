@@ -9,6 +9,10 @@ namespace ConnectivityGadget.Models
         /// <summary>Host/IP for ping mode, or full URL (http:// or https://) for URL mode.</summary>
         public string Address { get; set; } = "";
 
+        /// <summary>Optional display name shown on the gadget instead of the
+        /// address. Empty = show the address.</summary>
+        public string Alias { get; set; } = "";
+
         /// <summary>"ping" or "url". When empty it is auto-detected from the address.</summary>
         public string Mode { get; set; } = "";
 
