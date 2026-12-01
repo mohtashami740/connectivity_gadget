@@ -13,6 +13,7 @@ namespace ConnectivityGadget.Models
         private string _mode = "ping";
         private int _intervalSeconds = 1;
         private int _windowSize = 10;
+        private int _timeoutMs = TargetConfig.DefaultPingTimeoutMs;
         private DateTime _nextCheckUtc = DateTime.MinValue;
         private Brush _statusColor = Brushes.Gray;
         private DropShadowEffect _glowEffect = new();
@@ -25,6 +26,7 @@ namespace ConnectivityGadget.Models
         {
             Host = host;
             Mode = TargetConfig.IsUrlAddress(host) ? "url" : "ping";
+            _timeoutMs = TargetConfig.DefaultTimeoutMs(Mode);
         }
 
         public event PropertyChangedEventHandler? PropertyChanged;
@@ -75,13 +77,15 @@ namespace ConnectivityGadget.Models
             set
             {
                 int clamped = Math.Max(1, Math.Min(3600, value));
+                bool shorter = clamped < _intervalSeconds;
                 _intervalSeconds = clamped;
+                // A shorter interval takes effect right away instead of after
+                // the previously scheduled (longer) wait.
+                DateTime earliest = DateTime.UtcNow.AddSeconds(clamped);
+                if (shorter && _nextCheckUtc > earliest) _nextCheckUtc = earliest;
                 OnPropertyChanged(nameof(IntervalSeconds));
-                OnPropertyChanged(nameof(IntervalText));
             }
         }
-
-        public string IntervalText => $"{_intervalSeconds}s";
 
         /// <summary>Number of most-recent checks used for the connection percentage.</summary>
         public int WindowSize
@@ -92,11 +96,20 @@ namespace ConnectivityGadget.Models
                 int clamped = Math.Max(2, Math.Min(600, value));
                 _windowSize = clamped;
                 OnPropertyChanged(nameof(WindowSize));
-                OnPropertyChanged(nameof(WindowText));
             }
         }
 
-        public string WindowText => $"{_windowSize} samples";
+        /// <summary>Timeout in milliseconds for one check of this target
+        /// (250-30000). A check that takes longer counts as a failure.</summary>
+        public int TimeoutMs
+        {
+            get => _timeoutMs;
+            set
+            {
+                _timeoutMs = Math.Max(TargetConfig.MinTimeoutMs, Math.Min(TargetConfig.MaxTimeoutMs, value));
+                OnPropertyChanged(nameof(TimeoutMs));
+            }
+        }
 
         /// <summary>Scheduler: a target is only checked once this UTC time is reached.</summary>
         public DateTime NextCheckUtc

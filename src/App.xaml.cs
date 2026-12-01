@@ -9,15 +9,10 @@ namespace ConnectivityGadget
         private static Mutex? _mutex;
         private static bool _ownsMutex;
 
-        /// <summary>
-        /// Keeps the app alive while it runs minimized to the system tray.
-        /// Without this, closing/hiding the last window (e.g. removing all
-        /// targets in Settings) would shut the whole application down.
-        /// </summary>
-        public bool IsTrayActive { get; set; }
-
         protected override void OnStartup(StartupEventArgs e)
         {
+            // Hiding or closing windows never ends the process; only the tray
+            // "Exit" item does (via ExitFromTray).
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
             _mutex = new Mutex(true, "ConnectivityGadgetSingleInstance", out bool createdNew);
             _ownsMutex = createdNew;
@@ -44,8 +39,6 @@ namespace ConnectivityGadget
         /// <summary>Called by the tray "Exit" item so the app really quits.</summary>
         public void ExitFromTray()
         {
-            IsTrayActive = false;
-            ShutdownMode = ShutdownMode.OnExplicitShutdown;
             Shutdown();
         }
 

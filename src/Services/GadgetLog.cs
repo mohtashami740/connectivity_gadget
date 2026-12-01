@@ -4,7 +4,6 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
-using System.Windows.Input;
 using System.Windows.Interop;
 
 namespace ConnectivityGadget.Services
@@ -22,8 +21,6 @@ namespace ConnectivityGadget.Services
         [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
         [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hWnd);
         [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hWnd);
-        [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
-        [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
         [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
         [StructLayout(LayoutKind.Sequential)] private struct RECT { public int Left, Top, Right, Bottom; }
 
@@ -141,9 +138,7 @@ namespace ConnectivityGadget.Services
         }
 
         [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr hWnd, uint cmd);
-        [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr hWnd, uint flags);
         private const uint GW_HWNDNEXT = 2;
-        private const uint GA_ROOT = 2;
 
         private static IntPtr GetAncestorTop(IntPtr hwnd)
         {
@@ -186,7 +181,6 @@ namespace ConnectivityGadget.Services
         private const int WH_KEYBOARD_LL = 13;
         private const int WM_KEYDOWN = 0x0100;
         private const int WM_SYSKEYDOWN = 0x0104;
-        private const uint LLKHF_DOWN_FLAG_LWIN = 0x40; // extended key
         private static LowLevelProc? _keyProc; // keep alive, prevent GC of delegate
         private static IntPtr _keyHook = IntPtr.Zero;
         private static volatile bool _winDown;

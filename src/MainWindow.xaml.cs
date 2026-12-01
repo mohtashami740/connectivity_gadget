@@ -156,19 +156,6 @@ namespace ConnectivityGadget
             }
         }
 
-        /// <summary>
-        /// Called when the main window would be closed (e.g. all targets removed
-        /// in Settings): instead of actually closing, hide it and keep running
-        /// in the system tray. The app uses ShutdownMode.OnExplicitShutdown, so
-        /// hiding the window never shuts the process down.
-        /// </summary>
-        public void KeepRunningInTray()
-        {
-            ((App)Application.Current).IsTrayActive = true;
-            SavePosition();
-            Hide();
-        }
-
         protected override void OnSourceInitialized(EventArgs e)
         {
             base.OnSourceInitialized(e);
@@ -224,6 +211,7 @@ namespace ConnectivityGadget
                     Mode = target.EffectiveMode,
                     IntervalSeconds = target.IntervalSeconds,
                     WindowSize = target.WindowSize,
+                    TimeoutMs = target.EffectiveTimeoutMs,
                 };
                 Targets.Add(vm);
             }
@@ -285,7 +273,8 @@ namespace ConnectivityGadget
             base.OnClosed(e);
         }
 
-        private void SavePosition()
+        /// <summary>Saves window position, options and the target list.</summary>
+        public void SavePosition()
         {
             var config = _settingsService.Load();
             config.WindowLeft = Left;
@@ -300,6 +289,7 @@ namespace ConnectivityGadget
                 Mode = t.Mode,
                 IntervalSeconds = t.IntervalSeconds,
                 WindowSize = t.WindowSize,
+                TimeoutMs = t.TimeoutMs,
             }).ToList();
             _settingsService.Save(config);
         }

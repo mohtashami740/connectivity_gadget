@@ -59,7 +59,11 @@ namespace ConnectivityGadget
                 _ => TargetConfig.IsUrlAddress(address) ? "url" : "ping",
             };
 
-            var vm = new PingTargetViewModel(address) { Mode = mode };
+            var vm = new PingTargetViewModel(address)
+            {
+                Mode = mode,
+                TimeoutMs = TargetConfig.DefaultTimeoutMs(mode),
+            };
             _targets.Add(vm);
             HostInput.Clear();
             HostInput.Focus();
@@ -71,12 +75,11 @@ namespace ConnectivityGadget
             {
                 _targets.Remove(vm);
 
-                // Removing the last target used to close the main window, which
-                // shut the whole app down. Keep it alive in the system tray and
-                // just show an empty gadget instead.
-                if (_targets.Count == 0 && _owner is MainWindow gadget)
+                // The gadget stays visible (it shows an empty-state hint when no
+                // targets are left); just persist the change right away.
+                if (_owner is MainWindow gadget)
                 {
-                    gadget.KeepRunningInTray();
+                    gadget.SavePosition();
                 }
             }
         }

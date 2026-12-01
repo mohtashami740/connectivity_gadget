@@ -2,6 +2,8 @@ using System;
 using System.Linq;
 using System.Net.Http;
 using System.Net.NetworkInformation;
+using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 using ConnectivityGadget.Models;
 
@@ -9,7 +11,6 @@ namespace ConnectivityGadget.Services
 {
     public class PingService
     {
-        private const int TimeoutMs = 1000;
         private static readonly HttpClient Http = CreateHttpClient();
 
         private static HttpClient CreateHttpClient()
@@ -19,9 +20,11 @@ namespace ConnectivityGadget.Services
                 AllowAutoRedirect = true,
                 UseCookies = false,
             };
-            var client = new HttpClient(handler);
-            client.Timeout = TimeSpan.FromMilliseconds(5000);
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("ConnectivityGadget/1.4");
+            // Per-request timeouts come from each target (CancellationToken),
+            // so the client itself never times out.
+            var client = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
+            string version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.0.0";
+            client.DefaultRequestHeaders.UserAgent.ParseAdd($"ConnectivityGadget/{version}");
             return client;
         }
 
@@ -44,9 +47,10 @@ namespace ConnectivityGadget.Services
             try
             {
                 string mode = target.Mode;
+                int timeoutMs = target.TimeoutMs;
                 bool success = mode == "url"
-                    ? await CheckUrlAsync(target)
-                    : await CheckPingAsync(target);
+                    ? await CheckUrlAsync(target, timeoutMs)
+                    : await CheckPingAsync(target, timeoutMs);
 
                 // Mode changed while the check was running: the result belongs
                 // to the old mode, so discard it.
@@ -69,13 +73,13 @@ namespace ConnectivityGadget.Services
             }
         }
 
-        private static async Task<bool> CheckPingAsync(PingTargetViewModel target)
+        private static async Task<bool> CheckPingAsync(PingTargetViewModel target, int timeoutMs)
         {
             PingReply? reply;
             try
             {
                 using var ping = new Ping();
-                reply = await ping.SendPingAsync(target.Host, TimeoutMs);
+                reply = await ping.SendPingAsync(target.Host, timeoutMs);
             }
             catch
             {
@@ -86,7 +90,7 @@ namespace ConnectivityGadget.Services
             return reply != null && reply.Status == IPStatus.Success;
         }
 
-        private static async Task<bool> CheckUrlAsync(PingTargetViewModel target)
+        private static async Task<bool> CheckUrlAsync(PingTargetViewModel target, int timeoutMs)
         {
             int statusCode = 0;
             long elapsedMs = 0;
@@ -94,9 +98,10 @@ namespace ConnectivityGadget.Services
 
             try
             {
+                using var cts = new CancellationTokenSource(timeoutMs);
                 var sw = System.Diagnostics.Stopwatch.StartNew();
                 using var response = await Http.GetAsync(
-                    target.Host, HttpCompletionOption.ResponseHeadersRead);
+                    target.Host, HttpCompletionOption.ResponseHeadersRead, cts.Token);
                 sw.Stop();
                 gotResponse = true;
                 statusCode = (int)response.StatusCode;

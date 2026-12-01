@@ -5,17 +5,19 @@ A small Windows desktop gadget (C# / WPF, .NET 8) that continuously checks the r
 ## Features
 
 - **Borderless, semi-transparent gadget window** (≈ 340 px wide), draggable anywhere, hidden from the taskbar and Alt+Tab.
-- **One row per target** showing:
+- **One row per target** (or a hint to add targets when the list is empty) showing:
   - a status LED colored by latency: green < 50 ms, yellow < 100 ms, orange ≥ 100 ms, red on timeout/failure;
   - the address and the last latency (or `Timeout`);
   - a **connection percentage** with a progress bar: green = 100 %, yellow ≥ 80 %, red < 80 %.
 - **Two check modes**, auto-detected from the address or chosen explicitly:
-  - **Ping** — ICMP echo, 1000 ms timeout;
-  - **URL** — HTTP GET (`http://` / `https://`), 5000 ms timeout; any response with status < 500 counts as success.
-- **Per-target settings**: check interval (1–3600 s, default 1) and window size (2–600 samples, default 10). The connection % is the share of successful checks among the last *window size* checks.
-- **Settings window** (⚙ button or tray menu): add targets (Enter or *Add*), choose mode (Auto / Ping / URL), edit interval and window per target, remove the selected target, toggle **Always on top**.
+  - **Ping** — ICMP echo;
+  - **URL** — HTTP GET (`http://` / `https://`); any response with status < 500 counts as success.
+- **Per-target settings**: check interval (1–3600 s, default 1), window size (2–600 samples, default 10) and timeout (250–30000 ms, default 1000 ms for ping, 5000 ms for URL). The connection % is the share of successful checks among the last *window size* checks; a check slower than the timeout counts as a failure.
+- **Settings window** (⚙ button or tray menu): add targets (Enter or *Add*), choose mode (Auto / Ping / URL), edit interval, window and timeout per target, remove the selected target, toggle **Always on top**.
 - **System tray icon** with tooltip `Connectivity Gadget vX.Y.Z` and a menu: *Version X.Y.Z* (display only), *Settings*, *Exit*, *Open diagnostics log…*. Double-click toggles the gadget's visibility. The app keeps running in the tray until *Exit* is chosen.
-- **Desktop-gadget mode** (Always on top **off**, the default): the window tries to host itself in Explorer's desktop layer so that Win+D ("Show desktop") does not hide it. See [Known limitations](#known-limitations).
+- **Desktop-gadget mode** (Always on top **off**, the default): the gadget stays on the desktop and remains visible after Win+D ("Show desktop"):
+  - where Explorer provides a desktop `WorkerW` window, the gadget is hosted inside it, so Win+D does not hide it;
+  - otherwise (typical on Windows 11) it sits just above the desktop icons, is raised above the desktop while the desktop is the active window (as after Win+D), drops back as soon as another window becomes active, and immediately un-minimizes itself if Explorer minimizes it.
 - **Single instance** — starting a second copy shows "Connectivity Gadget is already running."
 - **Persistent settings** — window position/width, Always on top and the target list.
 - **Diagnostics log** of window-management events (attach/detach, Win+D detection).
@@ -42,10 +44,10 @@ The version shown in the tray is taken from `<Version>` in `src/ConnectivityGadg
 
 | File | Content |
 | --- | --- |
-| `%APPDATA%\ConnectivityGadget\settings.json` | Window position/width, `Topmost`, `TargetList` (address, mode, interval, window size). Older files containing a plain `Targets` string list are migrated on load. A corrupt file falls back to defaults. |
+| `%APPDATA%\ConnectivityGadget\settings.json` | Window position/width, `Topmost`, `TargetList` (address, mode, interval, window size, timeout). Older files containing a plain `Targets` string list are migrated on load; a missing timeout uses the mode default. A corrupt file falls back to defaults. |
 | `%LOCALAPPDATA%\ConnectivityGadget\logs\gadget.log` | Diagnostics log, recreated on each start. |
 
-Settings are saved when the Settings window closes, when *Always on top* is toggled, when the last target is removed, and on *Exit*.
+Settings are saved when the Settings window closes, when *Always on top* is toggled, when a target is removed, and on *Exit*.
 
 ## Project structure
 
@@ -66,7 +68,7 @@ Settings are saved when the Settings window closes, when *Always on top* is togg
     ├── Services/
     │   ├── PingService.cs          # ICMP / HTTP checks and rolling connection %
     │   ├── SettingsService.cs      # settings.json load/save and legacy migration
-    │   ├── GadgetWindowHelper.cs   # Desktop-layer (WorkerW) hosting for Win+D
+    │   ├── GadgetWindowHelper.cs   # Desktop hosting / Win+D handling
     │   └── GadgetLog.cs            # Diagnostics log and Win+D keyboard hook
     └── Styles/
         └── GadgetStyles.xaml       # Shared styles (icon button)
@@ -74,9 +76,9 @@ Settings are saved when the Settings window closes, when *Always on top* is togg
 
 ## Known limitations
 
-- **Win+D on Windows 11:** desktop hosting needs a `WorkerW` window that owns `SHELLDLL_DefView`. The default Windows 11 desktop layout often has none; the gadget then falls back to placing itself at the bottom of the Z-order and restoring itself after Win+D, which may not always succeed.
-- Removing the last target hides the gadget; double-click the tray icon to show it again.
-- Ping and URL timeouts are fixed (1000 ms / 5000 ms) and not configurable.
+- **Win+D handling relies on undocumented Explorer behavior** and has to be confirmed on each Windows build; `gadget.log` records which mechanism was used (`DoAttach: hosted in WorkerW …` or the fallback messages).
+- In the fallback mode, clicking on the empty desktop also raises the gadget above the desktop until another window becomes active (the same thing that happens after Win+D).
+- If Explorer is restarted while the gadget is hosted inside its `WorkerW`, Windows may destroy the gadget window together with its host; restart the app in that case.
 
 ## License
 
