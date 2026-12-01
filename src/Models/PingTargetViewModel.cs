@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Net.NetworkInformation;
 using System.Windows.Media;
@@ -44,8 +45,26 @@ namespace ConnectivityGadget.Models
         public string Mode
         {
             get => _mode;
-            set { _mode = value; OnPropertyChanged(nameof(Mode)); OnPropertyChanged(nameof(IsUrlMode)); }
+            set
+            {
+                if (_mode == value) return;
+                _mode = value;
+                // Samples collected with a different check method are not
+                // comparable, so start a fresh rolling window.
+                Samples.Clear();
+                OnPropertyChanged(nameof(Mode));
+                OnPropertyChanged(nameof(IsUrlMode));
+            }
         }
+
+        /// <summary>Rolling window of check results (true = success) for THIS
+        /// target instance. Kept per instance so removed/re-added or duplicate
+        /// addresses never share or inherit history.</summary>
+        internal Queue<bool> Samples { get; } = new();
+
+        /// <summary>True while a check for this target is in flight; the
+        /// scheduler never starts a second concurrent check.</summary>
+        internal bool IsChecking { get; set; }
 
         public bool IsUrlMode => string.Equals(_mode, "url", StringComparison.OrdinalIgnoreCase);
 

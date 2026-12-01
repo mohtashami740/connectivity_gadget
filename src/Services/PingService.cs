@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
 using System.Net.NetworkInformation;
@@ -11,7 +10,6 @@ namespace ConnectivityGadget.Services
     public class PingService
     {
         private const int TimeoutMs = 1000;
-        private readonly Dictionary<string, Queue<bool>> _history = new();
         private static readonly HttpClient Http = CreateHttpClient();
 
         private static HttpClient CreateHttpClient()
@@ -32,27 +30,43 @@ namespace ConnectivityGadget.Services
         /// target's own window size.</summary>
         public async Task CheckAsync(PingTargetViewModel target)
         {
-            if (!_history.ContainsKey(target.Host))
-            {
-                _history[target.Host] = new Queue<bool>();
-            }
+            // Only one check per target at a time. Without this guard the 250 ms
+            // scheduler loop would start a new check on every tick while a slow
+            // check (e.g. a 5 s URL timeout) is still pending.
+            if (target.IsChecking) return;
+            target.IsChecking = true;
 
-            var queue = _history[target.Host];
-            bool success = target.Mode == "url"
-                ? await CheckUrlAsync(target)
-                : await CheckPingAsync(target);
-
+            // Schedule the next check BEFORE awaiting, measured from the start
+            // of this check. If a check takes longer than the interval, the next
+            // one starts as soon as this one finishes.
             target.NextCheckUtc = DateTime.UtcNow.AddSeconds(Math.Max(1, target.IntervalSeconds));
 
-            queue.Enqueue(success);
-            while (queue.Count > Math.Max(2, target.WindowSize))
+            try
             {
-                queue.Dequeue();
-            }
+                string mode = target.Mode;
+                bool success = mode == "url"
+                    ? await CheckUrlAsync(target)
+                    : await CheckPingAsync(target);
 
-            int successCount = queue.Count(q => q);
-            int connectionPercent = queue.Count > 0 ? (successCount * 100 / queue.Count) : 0;
-            target.UpdateConnection(connectionPercent);
+                // Mode changed while the check was running: the result belongs
+                // to the old mode, so discard it.
+                if (target.Mode != mode) return;
+
+                var queue = target.Samples;
+                queue.Enqueue(success);
+                while (queue.Count > Math.Max(2, target.WindowSize))
+                {
+                    queue.Dequeue();
+                }
+
+                int successCount = queue.Count(q => q);
+                int connectionPercent = queue.Count > 0 ? (successCount * 100 / queue.Count) : 0;
+                target.UpdateConnection(connectionPercent);
+            }
+            finally
+            {
+                target.IsChecking = false;
+            }
         }
 
         private static async Task<bool> CheckPingAsync(PingTargetViewModel target)
@@ -103,12 +117,6 @@ namespace ConnectivityGadget.Services
 
             target.UpdateFromHttpResponse(gotResponse, statusCode, elapsedMs);
             return gotResponse && statusCode > 0 && statusCode < 500;
-        }
-
-        /// <summary>Drops stored history when a target is removed.</summary>
-        public void Forget(string host)
-        {
-            _history.Remove(host);
         }
     }
 }

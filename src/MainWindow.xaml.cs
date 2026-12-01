@@ -238,7 +238,8 @@ namespace ConnectivityGadget
                 // Per-target scheduling: each target is only checked once its own
                 // interval has elapsed since its last check. The loop ticks at a
                 // fine granularity so intervals as low as 1s are honored.
-                var due = Targets.Where(t => t.NextCheckUtc <= DateTime.UtcNow).ToList();
+                var now = DateTime.UtcNow;
+                var due = Targets.Where(t => !t.IsChecking && t.NextCheckUtc <= now).ToList();
                 foreach (var target in due)
                 {
                     _ = _pingService.CheckAsync(target);
@@ -291,17 +292,15 @@ namespace ConnectivityGadget
             config.WindowTop = Top;
             config.WindowWidth = Width;
             config.Topmost = Topmost;
-            config.TargetList.Clear();
-            foreach (var t in Targets)
+            // Always write a list (possibly empty) so that "no targets" is
+            // persisted and not replaced by the defaults on the next start.
+            config.TargetList = Targets.Select(t => new TargetConfig
             {
-                config.TargetList.Add(new TargetConfig
-                {
-                    Address = t.Host,
-                    Mode = t.Mode,
-                    IntervalSeconds = t.IntervalSeconds,
-                    WindowSize = t.WindowSize,
-                });
-            }
+                Address = t.Host,
+                Mode = t.Mode,
+                IntervalSeconds = t.IntervalSeconds,
+                WindowSize = t.WindowSize,
+            }).ToList();
             _settingsService.Save(config);
         }
     }

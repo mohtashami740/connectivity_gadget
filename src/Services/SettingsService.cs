@@ -15,19 +15,21 @@ namespace ConnectivityGadget.Services
         public double WindowWidth { get; set; } = 340;
         public bool Topmost { get; set; } = false;
 
-        /// <summary>New-style target definitions (address, mode, interval, window).</summary>
-        public List<TargetConfig> TargetList { get; set; } = new();
+        /// <summary>New-style target definitions (address, mode, interval, window).
+        /// Null means "never saved" (first run or a pre-1.5 settings file);
+        /// an empty list means the user removed every target.</summary>
+        public List<TargetConfig>? TargetList { get; set; }
 
         /// <summary>Legacy plain-string target list, kept only so old settings files
         /// still load. It is no longer written by new versions.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public List<string>? Targets { get; set; }
 
-        /// <summary>Returns the effective targets, converting from the legacy format
-        /// when needed.</summary>
+        /// <summary>Returns the effective targets: the saved list if present (even
+        /// if empty), otherwise the migrated legacy list, otherwise the defaults.</summary>
         public List<TargetConfig> GetEffectiveTargets()
         {
-            if (TargetList.Count > 0)
+            if (TargetList != null)
             {
                 return TargetList;
             }

@@ -193,10 +193,11 @@ namespace ConnectivityGadget.Services
         private static DateTime _lastWinComboLogged = DateTime.MinValue;
 
         /// <summary>
-        /// Raised (on a background-safe path) when Win+D is detected by the
-        /// low-level keyboard hook. GadgetWindowHelper subscribes to this so it
-        /// can proactively undo "Show desktop" instead of relying on window
-        /// messages that may never arrive once explorer hides the window.
+        /// Raised synchronously from the low-level keyboard hook (on the thread
+        /// that installed it) when Win+D is detected. Handlers must not block:
+        /// they should only queue work via the Dispatcher. GadgetWindowHelper
+        /// subscribes to this so it can undo "Show desktop" for the gadget
+        /// when desktop hosting is not active.
         /// </summary>
         public static event Action? WinKeyDPressed;
 
@@ -245,8 +246,17 @@ namespace ConnectivityGadget.Services
                             {
                                 _lastWinComboLogged = DateTime.Now;
                                 Write(">>> Win+D detected by low-level keyboard hook <<<");
-                                // Fire-and-forget: never block the hook chain.
-                                WinKeyDPressed?.BeginInvoke(null, null);
+                                // Delegate.BeginInvoke is not supported on .NET 8
+                                // (PlatformNotSupportedException), so invoke the
+                                // handler directly. Handlers must only queue work
+                                // (Dispatcher.BeginInvoke) and return immediately
+                                // so the hook chain is never blocked.
+                                var handler = WinKeyDPressed;
+                                if (handler != null)
+                                {
+                                    try { handler(); }
+                                    catch (Exception ex) { Write("WinKeyDPressed handler error: " + ex.Message); }
+                                }
                             }
                         }
                     }
