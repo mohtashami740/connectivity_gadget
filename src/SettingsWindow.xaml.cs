@@ -1,0 +1,89 @@
+using System;
+using System.Collections.ObjectModel;
+using System.Windows;
+using System.Windows.Input;
+using ConnectivityGadget.Models;
+
+namespace ConnectivityGadget
+{
+    public partial class SettingsWindow : Window
+    {
+        private readonly ObservableCollection<PingTargetViewModel> _targets;
+        private readonly Window? _owner;
+
+        public SettingsWindow(ObservableCollection<PingTargetViewModel> targets, Window? owner = null)
+        {
+            InitializeComponent();
+            _targets = targets;
+            _owner = owner;
+            TargetList.ItemsSource = _targets;
+
+            // Initialize the "Always on top" option from the gadget's current state.
+            TopmostCheck.IsChecked = owner?.Topmost == true;
+        }
+
+        private void TopmostCheck_Click(object sender, RoutedEventArgs e)
+        {
+            if (_owner is MainWindow gadget)
+            {
+                gadget.ApplyTopmostSetting(TopmostCheck.IsChecked == true);
+            }
+        }
+
+        private void HostInput_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter)
+            {
+                AddTarget();
+            }
+        }
+
+        private void Add_Click(object sender, RoutedEventArgs e)
+        {
+            AddTarget();
+        }
+
+        private void AddTarget()
+        {
+            string address = HostInput.Text.Trim();
+            if (string.IsNullOrEmpty(address))
+            {
+                return;
+            }
+
+            // Mode combo: 0=Auto, 1=Ping, 2=URL
+            string mode = ModeCombo.SelectedIndex switch
+            {
+                1 => "ping",
+                2 => "url",
+                _ => TargetConfig.IsUrlAddress(address) ? "url" : "ping",
+            };
+
+            var vm = new PingTargetViewModel(address) { Mode = mode };
+            _targets.Add(vm);
+            HostInput.Clear();
+            HostInput.Focus();
+        }
+
+        private void Remove_Click(object sender, RoutedEventArgs e)
+        {
+            if (TargetList.SelectedItem is PingTargetViewModel vm)
+            {
+                _targets.Remove(vm);
+
+                // Removing the last target used to close the main window, which
+                // shut the whole app down. Keep it alive in the system tray and
+                // just show an empty gadget instead.
+                if (_targets.Count == 0 && _owner is MainWindow gadget)
+                {
+                    gadget.KeepRunningInTray();
+                }
+            }
+        }
+
+        private void Close_Click(object sender, RoutedEventArgs e)
+        {
+            Close();
+        }
+    }
+}

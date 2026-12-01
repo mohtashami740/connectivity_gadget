@@ -1,0 +1,264 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Interop;
+
+namespace ConnectivityGadget.Services
+{
+    /// <summary>
+    /// Lightweight diagnostics log used to figure out exactly what Windows does
+    /// to the gadget window when Win+D ("Show desktop") is pressed.
+    /// Every line carries a timestamp and enough native state (window styles,
+    /// visibility, minimized flag, Z-order position) to identify the mechanism
+    /// that hides the window.
+    /// Log file: %LOCALAPPDATA%\ConnectivityGadget\logs\gadget.log
+    /// </summary>
+    public static class GadgetLog
+    {
+        [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
+        [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hWnd);
+        [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hWnd);
+        [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+        [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+        [StructLayout(LayoutKind.Sequential)] private struct RECT { public int Left, Top, Right, Bottom; }
+
+        private const int GWL_STYLE = -16;
+        private const int GWL_EXSTYLE = -20;
+        private const int WS_VISIBLE = 0x10000000;
+        private const int WS_MINIMIZE = 0x20000000;
+        private const int WS_EX_TOPMOST = 0x00000008;
+        private const int WS_EX_TOOLWINDOW = 0x00000080;
+        private const int WS_EX_NOACTIVATE = 0x08000000;
+
+        private static readonly object _sync = new();
+        private static StreamWriter? _writer;
+        private static string _path = "";
+
+        public static string LogPath => _path;
+
+        public static void Init()
+        {
+            lock (_sync)
+            {
+                if (_writer != null) return;
+                try
+                {
+                    var dir = Path.Combine(
+                        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                        "ConnectivityGadget", "logs");
+                    Directory.CreateDirectory(dir);
+                    _path = Path.Combine(dir, "gadget.log");
+                    // Fresh file per run so diagnosis logs stay small and readable.
+                    _writer = new StreamWriter(_path, append: false) { AutoFlush = true };
+                    Write($"=== session start === version={AppVersionString()} OS={Environment.OSVersion} " +
+                          $"64bit={Environment.Is64BitOperatingSystem} localPath={_path}");
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine("GadgetLog.Init failed: " + ex);
+                }
+            }
+        }
+
+        private static string AppVersionString()
+        {
+            try
+            {
+                var v = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
+                return v?.ToString(3) ?? "?";
+            }
+            catch { return "?"; }
+        }
+
+        public static void Write(string message)
+        {
+            lock (_sync)
+            {
+                if (_writer == null) Init();
+                try { _writer?.WriteLine($"{DateTime.Now:HH:mm:ss.fff} [{System.Threading.Thread.CurrentThread.ManagedThreadId:D2}] {message}"); }
+                catch (Exception ex) { Debug.WriteLine("GadgetLog write failed: " + ex); }
+            }
+        }
+
+        /// <summary>Dumps the full native state of a window (styles, visibility, Z-order).</summary>
+        public static void DumpWindow(string tag, Window window)
+        {
+            try
+            {
+                IntPtr h = new WindowInteropHelper(window).Handle;
+                if (h == IntPtr.Zero) { Write($"{tag}: handle not created yet"); return; }
+
+                int style = GetWindowLong(h, GWL_STYLE);
+                int exStyle = GetWindowLong(h, GWL_EXSTYLE);
+                bool visible = IsWindowVisible(h);
+                bool iconic = IsIconic(h);
+                GetWindowRect(h, out RECT r);
+
+                int zPos = ZOrderPosition(h, out IntPtr above);
+
+                Write($"{tag}: hwnd=0x{h:X} wpfVisible={window.IsVisible} wpfState={window.WindowState} " +
+                      $"topmost={window.Topmost} | native visible={visible} iconic={iconic} " +
+                      $"style=0x{style:X8}{Flag(style, WS_VISIBLE, "WS_VISIBLE")}{Flag(style, WS_MINIMIZE, "WS_MINIMIZE")} " +
+                      $"ex=0x{exStyle:X8}{Flag(exStyle, WS_EX_TOPMOST, "TOPMOST")}{Flag(exStyle, WS_EX_TOOLWINDOW, "TOOLWIN")}" +
+                      $"{Flag(exStyle, WS_EX_NOACTIVATE, "NOACTIVATE")} " +
+                      $"rect=({r.Left},{r.Top},{r.Right},{r.Bottom}) zPosFromTop={zPos} above={(above == IntPtr.Zero ? "HWND_TOP" : "0x" + above.ToString("X"))}");
+            }
+            catch (Exception ex)
+            {
+                Write($"{tag}: dump failed: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Walks the Z-order from the top down and returns how many windows sit
+        /// above this one (-1 if enumeration failed). Also reports which window
+        /// sits directly below it (the current insert-after anchor).
+        /// </summary>
+        private static int ZOrderPosition(IntPtr hwnd, out IntPtr below)
+        {
+            below = IntPtr.Zero;
+            try
+            {
+                // Enumerate top->bottom via GetWindow(GW_HWNDPREV) starting at the top.
+                IntPtr cur = GetAncestorTop(hwnd);
+                int pos = 0;
+                IntPtr prev = IntPtr.Zero;
+                while (cur != IntPtr.Zero && cur != hwnd && pos < 2000)
+                {
+                    prev = cur;
+                    cur = GetWindow(cur, GW_HWNDNEXT);
+                    pos++;
+                }
+                below = prev;
+                return cur == hwnd ? pos : -1;
+            }
+            catch { return -1; }
+        }
+
+        [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr hWnd, uint cmd);
+        [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr hWnd, uint flags);
+        private const uint GW_HWNDNEXT = 2;
+        private const uint GA_ROOT = 2;
+
+        private static IntPtr GetAncestorTop(IntPtr hwnd)
+        {
+            // Start from the very top of the Z-order: walk back with GW_HWNDPREV until none left.
+            IntPtr cur = hwnd;
+            int guard = 0;
+            while (guard++ < 2000)
+            {
+                IntPtr prev = GetWindow(cur, 3 /*GW_HWNDPREV*/);
+                if (prev == IntPtr.Zero) break;
+                cur = prev;
+            }
+            return cur;
+        }
+
+        private static string Flag(int value, int mask, string name) =>
+            (value & mask) != 0 ? "|" + name : "";
+
+        /// <summary>
+        /// Installs a global keyboard hook (WH_KEYBOARD_LL) that logs every
+        /// key press, so we can confirm the exact moment Win+D reaches the
+        /// system and correlate it with the window-state dumps.
+        /// </summary>
+        [DllImport("user32.dll")] private static extern IntPtr SetWindowsHookEx(int idHook, LowLevelProc lpfn, IntPtr hMod, uint dwThreadId);
+        [DllImport("user32.dll")] private static extern bool UnhookWindowsHookEx(IntPtr hhk);
+        [DllImport("user32.dll")] private static extern IntPtr CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);
+        [DllImport("kernel32.dll")] private static extern IntPtr GetModuleHandle(string? name);
+        private delegate IntPtr LowLevelProc(int nCode, IntPtr wParam, IntPtr lParam);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct KBDLLHOOKSTRUCT
+        {
+            public uint vkCode;
+            public uint scanCode;
+            public uint flags;
+            public uint time;
+            public IntPtr dwExtraInfo;
+        }
+
+        private const int WH_KEYBOARD_LL = 13;
+        private const int WM_KEYDOWN = 0x0100;
+        private const int WM_SYSKEYDOWN = 0x0104;
+        private const uint LLKHF_DOWN_FLAG_LWIN = 0x40; // extended key
+        private static LowLevelProc? _keyProc; // keep alive, prevent GC of delegate
+        private static IntPtr _keyHook = IntPtr.Zero;
+        private static volatile bool _winDown;
+        private static DateTime _lastWinComboLogged = DateTime.MinValue;
+
+        /// <summary>
+        /// Raised (on a background-safe path) when Win+D is detected by the
+        /// low-level keyboard hook. GadgetWindowHelper subscribes to this so it
+        /// can proactively undo "Show desktop" instead of relying on window
+        /// messages that may never arrive once explorer hides the window.
+        /// </summary>
+        public static event Action? WinKeyDPressed;
+
+        public static void StartKeyLogging()
+        {
+            if (_keyHook != IntPtr.Zero) return;
+            try
+            {
+                _keyProc = HookCallback;
+                _keyHook = SetWindowsHookEx(WH_KEYBOARD_LL, _keyProc,
+                    GetModuleHandle(null), 0);
+                Write($"key logger installed (handle=0x{_keyHook.ToString("X")})");
+            }
+            catch (Exception ex)
+            {
+                Write($"key logger FAILED: {ex.Message}");
+            }
+        }
+
+        public static void StopKeyLogging()
+        {
+            if (_keyHook != IntPtr.Zero)
+            {
+                UnhookWindowsHookEx(_keyHook);
+                _keyHook = IntPtr.Zero;
+                Write("key logger removed");
+            }
+        }
+
+        private static IntPtr HookCallback(int nCode, IntPtr wParam, IntPtr lParam)
+        {
+            try
+            {
+                if (nCode >= 0)
+                {
+                    var info = Marshal.PtrToStructure<KBDLLHOOKSTRUCT>(lParam);
+                    int msg = wParam.ToInt32();
+                    if (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN)
+                    {
+                        if (info.vkCode == 0x5B || info.vkCode == 0x5C) // LWin / RWin
+                            _winDown = true;
+                        else if (info.vkCode == 0x44 && _winDown) // 'D' while Win held => Win+D
+                        {
+                            // Throttle double-logging (key repeat).
+                            if ((DateTime.Now - _lastWinComboLogged).TotalSeconds > 0.5)
+                            {
+                                _lastWinComboLogged = DateTime.Now;
+                                Write(">>> Win+D detected by low-level keyboard hook <<<");
+                                // Fire-and-forget: never block the hook chain.
+                                WinKeyDPressed?.BeginInvoke(null, null);
+                            }
+                        }
+                    }
+                    if (msg == 0x0101 || msg == 0x0105) // KEYUP / SYSKEYUP
+                    {
+                        if (info.vkCode == 0x5B || info.vkCode == 0x5C)
+                            _winDown = false;
+                    }
+                }
+            }
+            catch { /* never throw from a hook */ }
+            return CallNextHookEx(_keyHook, nCode, wParam, lParam);
+        }
+    }
+}

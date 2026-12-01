@@ -1,0 +1,194 @@
+using System;
+using System.ComponentModel;
+using System.Net.NetworkInformation;
+using System.Windows.Media;
+using System.Windows.Media.Effects;
+
+namespace ConnectivityGadget.Models
+{
+    public class PingTargetViewModel : INotifyPropertyChanged
+    {
+        private string _host = "";
+        private string _mode = "ping";
+        private int _intervalSeconds = 1;
+        private int _windowSize = 10;
+        private DateTime _nextCheckUtc = DateTime.MinValue;
+        private Brush _statusColor = Brushes.Gray;
+        private DropShadowEffect _glowEffect = new();
+        private string _latencyText = "-- ms";
+        private string _connectionText = "0%";
+        private double _connectionPercent;
+        private Brush _lossColor = Brushes.LightGreen;
+
+        public PingTargetViewModel(string host)
+        {
+            Host = host;
+            Mode = TargetConfig.IsUrlAddress(host) ? "url" : "ping";
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        protected void OnPropertyChanged(string name)
+        {
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+        }
+
+        public string Host
+        {
+            get => _host;
+            set { _host = value; OnPropertyChanged(nameof(Host)); }
+        }
+
+        /// <summary>"ping" (ICMP) or "url" (HTTP GET). URL mode is auto-detected
+        /// for addresses starting with http:// or https://.</summary>
+        public string Mode
+        {
+            get => _mode;
+            set { _mode = value; OnPropertyChanged(nameof(Mode)); OnPropertyChanged(nameof(IsUrlMode)); }
+        }
+
+        public bool IsUrlMode => string.Equals(_mode, "url", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>Seconds between checks for this target.</summary>
+        public int IntervalSeconds
+        {
+            get => _intervalSeconds;
+            set
+            {
+                int clamped = Math.Max(1, Math.Min(3600, value));
+                _intervalSeconds = clamped;
+                OnPropertyChanged(nameof(IntervalSeconds));
+                OnPropertyChanged(nameof(IntervalText));
+            }
+        }
+
+        public string IntervalText => $"{_intervalSeconds}s";
+
+        /// <summary>Number of most-recent checks used for the connection percentage.</summary>
+        public int WindowSize
+        {
+            get => _windowSize;
+            set
+            {
+                int clamped = Math.Max(2, Math.Min(600, value));
+                _windowSize = clamped;
+                OnPropertyChanged(nameof(WindowSize));
+                OnPropertyChanged(nameof(WindowText));
+            }
+        }
+
+        public string WindowText => $"{_windowSize} samples";
+
+        /// <summary>Scheduler: a target is only checked once this UTC time is reached.</summary>
+        public DateTime NextCheckUtc
+        {
+            get => _nextCheckUtc;
+            set { _nextCheckUtc = value; }
+        }
+
+        public Brush StatusColor
+        {
+            get => _statusColor;
+            set { _statusColor = value; OnPropertyChanged(nameof(StatusColor)); }
+        }
+
+        public DropShadowEffect GlowEffect
+        {
+            get => _glowEffect;
+            set { _glowEffect = value; OnPropertyChanged(nameof(GlowEffect)); }
+        }
+
+        public string LatencyText
+        {
+            get => _latencyText;
+            set { _latencyText = value; OnPropertyChanged(nameof(LatencyText)); }
+        }
+
+        public string ConnectionText
+        {
+            get => _connectionText;
+            set { _connectionText = value; OnPropertyChanged(nameof(ConnectionText)); }
+        }
+
+        /// <summary>Connection success percentage (0-100) for the progress bar.</summary>
+        public double ConnectionPercent
+        {
+            get => _connectionPercent;
+            set { _connectionPercent = value; OnPropertyChanged(nameof(ConnectionPercent)); }
+        }
+
+        public Brush LossColor
+        {
+            get => _lossColor;
+            set { _lossColor = value; OnPropertyChanged(nameof(LossColor)); }
+        }
+
+        /// <summary>Update after an ICMP ping reply (null/failed => timeout).</summary>
+        public void UpdateStatus(PingReply? reply)
+        {
+            if (reply != null && reply.Status == IPStatus.Success)
+            {
+                ApplySuccess((int)reply.RoundtripTime);
+            }
+            else
+            {
+                ApplyFailure();
+            }
+        }
+
+        /// <summary>Update after an HTTP URL check. Success is any response
+        /// status below 500 (the endpoint answered); latency is the round trip.</summary>
+        public void UpdateFromHttpResponse(bool gotResponse, int statusCode, long elapsedMs)
+        {
+            if (gotResponse && statusCode > 0 && statusCode < 500)
+            {
+                ApplySuccess((int)elapsedMs);
+            }
+            else
+            {
+                ApplyFailure();
+            }
+        }
+
+        private void ApplySuccess(int latency)
+        {
+            LatencyText = $"{latency} ms";
+
+            if (latency < 50)
+            {
+                StatusColor = Brushes.LimeGreen;
+                GlowEffect.Color = Colors.LimeGreen;
+            }
+            else if (latency < 100)
+            {
+                StatusColor = Brushes.Yellow;
+                GlowEffect.Color = Colors.Yellow;
+            }
+            else
+            {
+                StatusColor = Brushes.Orange;
+                GlowEffect.Color = Colors.Orange;
+            }
+            GlowEffect.BlurRadius = 10;
+            GlowEffect.ShadowDepth = 0;
+        }
+
+        private void ApplyFailure()
+        {
+            LatencyText = "Timeout";
+            StatusColor = Brushes.Red;
+            GlowEffect.Color = Colors.Red;
+            GlowEffect.BlurRadius = 10;
+            GlowEffect.ShadowDepth = 0;
+        }
+
+        public void UpdateConnection(int connectionPercent)
+        {
+            ConnectionPercent = connectionPercent;
+            ConnectionText = $"{connectionPercent}%";
+            if (connectionPercent >= 100) LossColor = Brushes.LightGreen;
+            else if (connectionPercent >= 80) LossColor = Brushes.Yellow;
+            else LossColor = Brushes.Red;
+        }
+    }
+}
