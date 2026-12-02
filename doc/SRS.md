@@ -2,7 +2,7 @@
 
 ## Connectivity Gadget
 
-**Version covered:** 1.9.0
+**Version covered:** 1.9.0 — first released version (Git tag `v1.9.0`, 2026-12-02)
 **Platform:** Microsoft Windows 10/11 (x64), .NET 8 (WPF)
 **Repository:** https://github.com/mohtashami740/connectivity_gadget (source in `src/`)
 
@@ -19,6 +19,7 @@ This SRS describes **Connectivity Gadget**, a lightweight Windows desktop gadget
 - A small gadget window listing monitored targets with live status.
 - A Settings window to add, remove and configure targets and to set options.
 - A system-tray icon with quick actions.
+- An About window with version, build date/time and repository address.
 - Persistent configuration across runs.
 - A diagnostics log for window-management behavior (Win+D handling).
 
@@ -123,7 +124,7 @@ Check semantics:
 ### 3.4 Settings Window (FR-3)
 | ID | Requirement |
 |---|---|
-| FR-3.1 | Title "Settings", 900×720, minimum 880×620, centered on the gadget, opened modally. Light gray background with a page title and subtitle, and three white rounded "card" sections: **Monitored targets**, **Add target**, **Options**; a **Close** button in the footer. Text boxes are rounded with an accent border on focus; buttons are rounded (primary blue for *Add target*, white secondary for *Close*, red-text for *Remove selected*). Focus starts in the Address box. |
+| FR-3.1 | Title "Settings", 900×720, minimum 880×620, centered on the gadget, opened modally. Light gray background with a page title and subtitle, and three white rounded "card" sections: **Monitored targets**, **Add target**, **Options**; a footer with **About** (left) and **Close** (right). Text boxes are rounded with an accent border on focus; buttons are rounded (primary blue for *Add target*, white secondary for *Close*, red-text for *Remove selected*). Focus starts in the Address box. |
 | FR-3.2 | **Monitored targets** card: title with a target-count badge, a column header row (Address, Alias, Latency, Interval (s), Window, Timeout (ms), Connection) aligned with fixed-width columns in the rows, and one row per target (data template, never raw class names): LED, address with a mode badge, editable **alias**, latency, editable **interval**, **window** and **timeout**, and a slim progress bar with the connection %. Interval and window apply while typing; alias and timeout apply when their field loses focus or when the Settings window closes. Rows highlight on hover; the selected row has a tinted background and a blue left accent; focusing a field in a row selects that row. The list never scrolls horizontally; long addresses are trimmed with an ellipsis (full address in the tooltip). With no targets, the card shows "No targets yet. Add an IP address, host name or URL below." |
 | FR-3.3 | **Add target** card: labeled fields Address, Alias (optional) and Mode (Auto / Ping / URL) and an **Add target** button (default button; Enter in the Address or Alias box also adds). Empty input is ignored. A help text below explains ping vs URL detection and that the alias is display-only. |
 | FR-3.4 | **Remove selected** (in the targets card header, disabled while no row is selected) removes the selected target and selects the next row. Footer: **About** (left) opens the About window (FR-8); **Close** (right) closes the window (also Esc). |
@@ -136,13 +137,13 @@ Check semantics:
 | FR-4.1 | `%APPDATA%\ConnectivityGadget\settings.json` (System.Text.Json, indented) stores `WindowLeft`, `WindowTop`, `WindowWidth`, `Topmost`, `ShowIntervalCountdown` (default false; missing in older files = false) and `TargetList` (each: `Address`, `Alias`, `Mode`, `IntervalSeconds`, `WindowSize`, `TimeoutMs`). A missing or 0 `TimeoutMs` (older files) means the mode default. |
 | FR-4.2 | On load: if `TargetList` is present it is used as is, **including an empty list** (no targets). If it is absent, a legacy plain-string `Targets` list is migrated. If neither exists, defaults `8.8.8.8` and `1.1.1.1` are used. The legacy list is never written back. |
 | FR-4.3 | A missing or corrupt file falls back to defaults without crashing. |
-| FR-4.4 | Settings are saved when the Settings window closes, when Always on top changes, when a target is removed, on tray Exit, and when the gadget window closes. |
+| FR-4.4 | Settings are saved when the Settings window closes, when Always on top or Show interval countdown changes, when a target is removed, on tray Exit, and when the gadget window closes. |
 
 ### 3.6 System Tray (FR-5)
 | ID | Requirement |
 |---|---|
 | FR-5.1 | A tray icon (a green circle drawn at runtime) is shown with tooltip `Connectivity Gadget vX.Y.Z`. `app.ico` (16/32/48 px) is the executable's icon. |
-| FR-5.2 | Context menu: **About** (opens the About window, FR-8), **Settings** (shows the gadget if hidden and opens Settings), **Exit** (saves settings, removes the keyboard hook, disposes the tray icon, quits), **Open diagnostics log…** (opens `gadget.log` with the default app, or reports that it does not exist yet). |
+| FR-5.2 | Context menu: **About** (opens the About window, FR-8), **Settings** (opens the Settings window, or brings it to the front if already open), **Exit** (saves settings, removes the keyboard hook, disposes the tray icon, quits), **Open diagnostics log…** (opens `gadget.log` with the default app, or reports that it does not exist yet). |
 | FR-5.3 | Double-clicking the tray icon opens the Settings window, the same as the **Settings** menu item. If Settings is already open it is brought to the front; a second Settings window is never opened. |
 | FR-5.4 | All displayed versions (tray tooltip, About window, log) come from `<Version>` in the csproj (assembly version). |
 
@@ -153,24 +154,24 @@ Check semantics:
 | FR-6.2 | **Hosting:** find a top-level, **visible** `WorkerW` that owns a `SHELLDLL_DefView` child, `SetParent` the gadget into it, change `WS_POPUP` to `WS_CHILD`, and keep the same screen position. `WS_EX_TOOLWINDOW`/`WS_EX_NOACTIVATE` are kept. |
 | FR-6.3 | The gadget is never parented into `Progman` itself (Show desktop toggles Progman's visibility). |
 | FR-6.4 | **Fallback (no suitable WorkerW):** the gadget is placed directly above the window showing the desktop icons (below all normal windows). A WinEvent hook on foreground changes raises it to topmost (without activation) while `Progman` or a `WorkerW` is the foreground window, and returns it above the desktop icons as soon as any other window becomes the foreground window. A second WinEvent hook on minimize of this process's windows immediately restores the gadget without activating it. |
-| FR-6.5 | **Retries without blocking:** no sleeps or polling loops on the UI thread. Hosting is retried once per second for up to 5 s after a failed first attempt, and again on Win+D, on Explorer restart (`TaskbarCreated` message), when the gadget is shown again, and when Always on top is turned off. A gadget hidden from the tray is never shown by these retries. Only the first consecutive hosting failure is logged. |
+| FR-6.5 | **Retries without blocking:** no sleeps or polling loops on the UI thread. Hosting is retried once per second for up to 5 s after a failed first attempt, and again on Win+D, on Explorer restart (`TaskbarCreated` message), when the gadget is shown again, and when Always on top is turned off. Only the first consecutive hosting failure is logged. |
 | FR-6.6 | **Host check:** while hosted, at most once per second on a window-position change, the gadget verifies that its parent is still the host and that the host exists and is visible. Otherwise it detaches (deferred, outside the message handler) and re-hosts; hidden WorkerWs are never selected, so it cannot loop on the same hidden host — it uses the fallback instead. Attach/detach are guarded against re-entrancy. |
 | FR-6.7 | **Win+D keyboard hook:** a low-level keyboard hook detects Win+D. If hosted, the event is only logged. Otherwise hosting is retried and, 400 ms later, the gadget un-minimizes itself if needed and re-evaluates the desktop state (FR-6.4). |
 | FR-6.8 | Turning Always on top **on** detaches the gadget to a top-level `WS_POPUP` window at the same screen position and makes it topmost; the fallback tracking is inactive in this mode. Turning it off re-attaches. Closing the window detaches first and removes the WinEvent hooks. |
 
-### 3.8 About Window (FR-8)
-| ID | Requirement |
-|---|---|
-| FR-8.1 | Opened from the tray menu item **About** and from the **About** button in the Settings window footer. Modal, owned by the window it was opened from (Settings if open, else the gadget), not shown in the taskbar. If it is already open, it is brought to the front instead of opening a second one. |
-| FR-8.2 | Same visual style as the Settings window: light background, white rounded card with an app badge, the name "Connectivity Gadget" and a one-line description, then **Version** (from `<Version>`), **Built** (compile date/time in local time, `yyyy-MM-dd HH:mm:ss`) and **Repository** (clickable link that opens in the default browser). **OK** closes it (also Enter/Esc). |
-| FR-8.3 | The compile time is embedded at build time as assembly metadata `BuildTimeUtc` (UTC, refreshed on every build); the repository address comes from `<RepositoryUrl>` in the csproj, embedded as assembly metadata `RepositoryUrl`. If the build time is missing, "unknown" is shown. |
-
-### 3.9 Diagnostics & Logging (FR-7)
+### 3.8 Diagnostics & Logging (FR-7)
 | ID | Requirement |
 |---|---|
 | FR-7.1 | Log file `%LOCALAPPDATA%\ConnectivityGadget\logs\gadget.log`, recreated at each start, lines prefixed with time (ms) and thread id. |
 | FR-7.2 | Logged events include: session start (version, OS, 64-bit), WinEvent hook installation, window state dumps (styles, visibility, minimized, rect, Z-order position) before/after attach and after Always on top changes, attach/detach results (e.g. `DoAttach: hosted in WorkerW 0x… visible=True iconic=False`), the first hosting failure, host lost/hidden re-hosts, fallback raise/lower and self-restore events, Explorer restarts, Win+D detections, Exit. |
 | FR-7.3 | The keyboard hook is installed when the gadget window is created and removed on tray Exit. It never blocks or throws into the hook chain. |
+
+### 3.9 About Window (FR-8)
+| ID | Requirement |
+|---|---|
+| FR-8.1 | Opened from the tray menu item **About** and from the **About** button in the Settings window footer. Modal, owned by the window it was opened from (Settings if open, else the gadget), not shown in the taskbar. If it is already open, it is brought to the front instead of opening a second one. |
+| FR-8.2 | Same visual style as the Settings window: light background, white rounded card with an app badge, the name "Connectivity Gadget" and a one-line description, then **Version** (from `<Version>`), **Built** (compile date/time in local time, `yyyy-MM-dd HH:mm:ss`) and **Repository** (clickable link that opens in the default browser). **OK** closes it (also Enter/Esc). |
+| FR-8.3 | The compile time is embedded at build time as assembly metadata `BuildTimeUtc` (UTC, refreshed on every build); the repository address comes from `<RepositoryUrl>` in the csproj, embedded as assembly metadata `RepositoryUrl`. If the build time is missing, "unknown" is shown. |
 
 ### 3.10 Non-Functional Requirements (NFR)
 | ID | Requirement |
@@ -254,15 +255,23 @@ PingTargetViewModel (runtime only)
 
 ## 7. Acceptance Criteria
 1. `dotnet build` completes with zero errors and warnings.
-2. The tray tooltip and menu show the version from the csproj.
+2. The tray tooltip and the About window show the version from the csproj.
 3. Starting a second instance shows the "already running" message and exits without error; the first instance keeps running.
 4. Adding an IP (ping) and a URL both show live latency, % and colored bars.
 5. With an unreachable URL (interval 1 s), the target's percentage drops by one sample per completed check (no burst of failures). Changing the target's timeout changes how long each failed check takes.
 6. Changing interval/window on target A does not affect target B; removing and re-adding an address starts from an empty history.
 7. Removing all targets leaves the gadget visible with the empty-state hint; after Exit and restart, no targets are loaded (defaults are not restored).
-8. Exit quits cleanly and saves settings; restart restores position, Always on top and targets including timeouts (legacy `Targets` lists are migrated).
+8. Exit quits cleanly and saves settings; restart restores position, Always on top, Show interval countdown and targets including aliases and timeouts (legacy `Targets` lists are migrated).
 9. With Always on top off, after Win+D the gadget is visible, and `gadget.log` shows either successful WorkerW hosting or the fallback raise/self-restore messages. Activating another window afterwards puts the gadget back behind it.
 10. Dragging the gadget while it is not hosted causes no UI stalls, and `gadget.log` contains no repeated once-per-second hosting messages.
 11. With *Show interval countdown* on, each row's line refills at every check and empties over the target's interval, in the status-dot color; turning it off hides the lines; the setting survives a restart. It is off on first run.
 12. A non-existent host name with interval 1 s and timeout 1000 ms fails at a steady once-per-second rhythm, with no multi-second pauses.
 13. Tray **About** and the Settings **About** button open the About window showing the csproj version, the build time of the running build and the repository link (opens the browser); a second click brings the open window to the front.
+
+---
+
+## 8. Release History
+
+| Version | Date | Git tag | Notes |
+|---|---|---|---|
+| 1.9.0 | 2026-12-02 | `v1.9.0` | **First released version.** Covers all functionality specified in this document. Earlier version numbers (up to 1.8.0) were development builds and were not released. |
