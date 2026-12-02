@@ -25,7 +25,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Read version and check for an existing release
         id: version
@@ -43,7 +43,7 @@ jobs:
           if ($exists) { Write-Host "Release $tag already exists - nothing to do." }
           else         { Write-Host "Release $tag does not exist yet - building and publishing." }
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         if: steps.version.outputs.exists == 'false'
         with:
           dotnet-version: 8.0.x
@@ -53,6 +53,7 @@ jobs:
         run: >
           dotnet publish src/ConnectivityGadget.csproj -c Release -r win-x64
           --self-contained false -p:PublishSingleFile=true -o publish
+          -p:SourceRevisionId=${{ github.sha }}
 
       - name: Package
         if: steps.version.outputs.exists == 'false'

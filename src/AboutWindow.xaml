@@ -89,6 +89,7 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
                     <TextBlock Grid.Row="0" Grid.Column="0" Text="Version" Style="{StaticResource InfoLabel}"/>
@@ -98,8 +99,17 @@
                     <TextBlock Grid.Row="1" Grid.Column="0" Text="Built" Style="{StaticResource InfoLabel}"/>
                     <TextBlock Grid.Row="1" Grid.Column="1" x:Name="BuildTimeText" Style="{StaticResource InfoValue}"/>
 
-                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Repository" Style="{StaticResource InfoLabel}"/>
-                    <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource InfoValue}">
+                    <!-- Source revision: Git commit the program was built from -->
+                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Source" Style="{StaticResource InfoLabel}"/>
+                    <TextBlock Grid.Row="2" Grid.Column="1" x:Name="SourceInfo" Style="{StaticResource InfoValue}">
+                        <Run x:Name="SourcePrefix" Text="commit "/><Hyperlink x:Name="SourceLink"
+                                   RequestNavigate="RepositoryLink_RequestNavigate"
+                                   Foreground="{StaticResource AccentBrush}"
+                                   FontFamily="Consolas"><Run x:Name="SourceText"/></Hyperlink>
+                    </TextBlock>
+
+                    <TextBlock Grid.Row="3" Grid.Column="0" Text="Repository" Style="{StaticResource InfoLabel}"/>
+                    <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource InfoValue}">
                         <Hyperlink x:Name="RepositoryLink" RequestNavigate="RepositoryLink_RequestNavigate"
                                    Foreground="{StaticResource AccentBrush}">
                             <Run x:Name="RepositoryText"/>
