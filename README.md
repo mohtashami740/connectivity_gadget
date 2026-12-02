@@ -21,16 +21,34 @@ A small Windows desktop gadget (C# / WPF, .NET 8) that continuously checks the r
   - where Explorer provides a desktop `WorkerW` window, the gadget is hosted inside it, so Win+D does not hide it;
   - otherwise (typical on Windows 11) it sits just above the desktop icons, is raised above the desktop while the desktop is the active window (as after Win+D), drops back as soon as another window becomes active, and immediately un-minimizes itself if Explorer minimizes it.
 - **Single instance** — starting a second copy shows "Connectivity Gadget is already running."
-- **Persistent settings** — window position/width, Always on top and the target list.
+- **Persistent settings** — window position/width, *Always on top*, *Show interval countdown* and the target list (address, alias, mode, interval, window size, timeout).
 - **Diagnostics log** of window-management events (attach/detach, Win+D detection).
 
 Default targets on first run: `8.8.8.8` and `1.1.1.1` (ping).
+
+## Releases
+
+| Version | Date | Notes |
+| --- | --- | --- |
+| [1.9.0](https://github.com/mohtashami740/connectivity_gadget/releases/tag/v1.9.0) | 2026-12-02 | First released version. |
+
+Releases are published as Git tags (`vX.Y.Z`) on the [Releases page](https://github.com/mohtashami740/connectivity_gadget/releases). No prebuilt binaries are attached; build a release from its tag:
+
+```bash
+git clone https://github.com/mohtashami740/connectivity_gadget.git
+cd connectivity_gadget
+git checkout v1.9.0
+cd src
+dotnet build -c Release
+```
 
 ## Requirements
 
 - Windows 10 or 11 (x64)
 - [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) to build
 - NuGet dependency: `Hardcodet.NotifyIcon.Wpf` 2.0.1 (restored automatically)
+
+The version number follows MAJOR.MINOR.PATCH (feature → minor, fix → patch).
 
 ## Build and run
 
@@ -49,7 +67,7 @@ The version shown in the tray and the About window is taken from `<Version>` in 
 | `%APPDATA%\ConnectivityGadget\settings.json` | Window position/width, `Topmost`, `ShowIntervalCountdown`, `TargetList` (address, alias, mode, interval, window size, timeout). Older files containing a plain `Targets` string list are migrated on load; a missing timeout uses the mode default. A corrupt file falls back to defaults. |
 | `%LOCALAPPDATA%\ConnectivityGadget\logs\gadget.log` | Diagnostics log, recreated on each start. |
 
-Settings are saved when the Settings window closes, when *Always on top* is toggled, when a target is removed, and on *Exit*.
+Settings are saved when the Settings window closes, when *Always on top* or *Show interval countdown* is toggled, when a target is removed, and on *Exit*.
 
 ## Project structure
 
