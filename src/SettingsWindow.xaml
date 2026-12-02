@@ -1,8 +1,8 @@
 <Window x:Class="ConnectivityGadget.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Settings" Height="660" Width="900"
-        MinHeight="560" MinWidth="880"
+        Title="Settings" Height="720" Width="900"
+        MinHeight="620" MinWidth="880"
         WindowStartupLocation="CenterOwner"
         Background="#F4F5F7" Foreground="#1F2937"
         FontFamily="Segoe UI" FontSize="12"
@@ -443,6 +443,12 @@
                           ToolTip="Keep the gadget above all windows. When disabled it behaves like a desktop gadget and survives Win+D."/>
                 <TextBlock Style="{StaticResource Caption}" Margin="20,3,0,0"
                            Text="Keeps the gadget above all windows. Leave it off to keep the gadget on the desktop, where it stays visible after Win+D (Show desktop)."/>
+                <CheckBox x:Name="CountdownCheck" Content="Show interval countdown" FontWeight="SemiBold"
+                          IsChecked="False" Click="CountdownCheck_Click" VerticalContentAlignment="Center"
+                          Margin="0,12,0,0"
+                          ToolTip="Show a thin line under each target on the gadget that empties until the next check"/>
+                <TextBlock Style="{StaticResource Caption}" Margin="20,3,0,0"
+                           Text="Shows a thin line under each target on the gadget. It is full when a check starts and empties at the end of the target's interval; its color is the color of the target's status dot (last result)."/>
             </StackPanel>
         </Border>
 

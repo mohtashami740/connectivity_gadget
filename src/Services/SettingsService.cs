@@ -15,6 +15,10 @@ namespace ConnectivityGadget.Services
         public double WindowWidth { get; set; } = 340;
         public bool Topmost { get; set; } = false;
 
+        /// <summary>Show the per-target interval countdown line on the gadget
+        /// (global option, default off).</summary>
+        public bool ShowIntervalCountdown { get; set; } = false;
+
         /// <summary>New-style target definitions (address, mode, interval, window).
         /// Null means "never saved" (first run or a pre-1.5 settings file);
         /// an empty list means the user removed every target.</summary>

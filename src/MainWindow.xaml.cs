@@ -213,6 +213,27 @@ namespace ConnectivityGadget
             }
 
             Topmost = config.Topmost;
+            ShowIntervalCountdown = config.ShowIntervalCountdown;
+        }
+
+        /// <summary>Global option: show a thin line under each target that is
+        /// full when a check starts and empties at the end of the interval,
+        /// colored like the target's status dot.</summary>
+        public bool ShowIntervalCountdown
+        {
+            get => (bool)GetValue(ShowIntervalCountdownProperty);
+            set => SetValue(ShowIntervalCountdownProperty, value);
+        }
+
+        public static readonly DependencyProperty ShowIntervalCountdownProperty =
+            DependencyProperty.Register(nameof(ShowIntervalCountdown), typeof(bool), typeof(MainWindow),
+                new PropertyMetadata(false));
+
+        /// <summary>Called by the settings window when the countdown option changes.</summary>
+        public void ApplyIntervalCountdownSetting(bool enabled)
+        {
+            ShowIntervalCountdown = enabled;
+            SavePosition();
         }
 
         private async void StartPingLoop()
@@ -297,6 +318,7 @@ namespace ConnectivityGadget
             config.WindowTop = Top;
             config.WindowWidth = Width;
             config.Topmost = Topmost;
+            config.ShowIntervalCountdown = ShowIntervalCountdown;
             // Always write a list (possibly empty) so that "no targets" is
             // persisted and not replaced by the defaults on the next start.
             config.TargetList = Targets.Select(t => new TargetConfig

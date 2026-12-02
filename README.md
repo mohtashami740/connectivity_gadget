@@ -13,8 +13,9 @@ A small Windows desktop gadget (C# / WPF, .NET 8) that continuously checks the r
   - **Ping** — ICMP echo;
   - **URL** — HTTP GET (`http://` / `https://`); any response with status < 500 counts as success.
 - **Per-target settings**: optional alias (display name on the gadget), check interval (1–3600 s, default 1), window size (2–600 samples, default 10) and timeout (250–30000 ms, default 1000 ms for ping, 5000 ms for URL). The connection % is the share of successful checks among the last *window size* checks; a check slower than the timeout counts as a failure.
-- **Settings window** (⚙ button or tray menu), organized in cards: a target table with column headers where alias, interval, window and timeout are edited inline (with live status and a connection bar per row); an *Add target* section (address, optional alias, mode); and *Options* (**Always on top**). *Remove selected* removes the highlighted row.
+- **Settings window** (⚙ button or tray menu), organized in cards: a target table with column headers where alias, interval, window and timeout are edited inline (with live status and a connection bar per row); an *Add target* section (address, optional alias, mode); and *Options* (**Always on top**, **Show interval countdown**). *Remove selected* removes the highlighted row.
 - **System tray icon** with tooltip `Connectivity Gadget vX.Y.Z` and a menu: *Version X.Y.Z* (display only), *Settings*, *Exit*, *Open diagnostics log…*. Double-clicking the icon opens the Settings window (or brings it to the front if it is already open). The app keeps running in the tray until *Exit* is chosen.
+- **Interval countdown** (optional, off by default; *Settings → Options*): a thin line under each target that is full when a check starts and empties at the end of the target's interval, colored like the status dot (green / yellow / orange / red for the last result).
 - **Desktop-gadget mode** (Always on top **off**, the default): the gadget stays on the desktop and remains visible after Win+D ("Show desktop"):
   - where Explorer provides a desktop `WorkerW` window, the gadget is hosted inside it, so Win+D does not hide it;
   - otherwise (typical on Windows 11) it sits just above the desktop icons, is raised above the desktop while the desktop is the active window (as after Win+D), drops back as soon as another window becomes active, and immediately un-minimizes itself if Explorer minimizes it.
@@ -44,7 +45,7 @@ The version shown in the tray is taken from `<Version>` in `src/ConnectivityGadg
 
 | File | Content |
 | --- | --- |
-| `%APPDATA%\ConnectivityGadget\settings.json` | Window position/width, `Topmost`, `TargetList` (address, alias, mode, interval, window size, timeout). Older files containing a plain `Targets` string list are migrated on load; a missing timeout uses the mode default. A corrupt file falls back to defaults. |
+| `%APPDATA%\ConnectivityGadget\settings.json` | Window position/width, `Topmost`, `ShowIntervalCountdown`, `TargetList` (address, alias, mode, interval, window size, timeout). Older files containing a plain `Targets` string list are migrated on load; a missing timeout uses the mode default. A corrupt file falls back to defaults. |
 | `%LOCALAPPDATA%\ConnectivityGadget\logs\gadget.log` | Diagnostics log, recreated on each start. |
 
 Settings are saved when the Settings window closes, when *Always on top* is toggled, when a target is removed, and on *Exit*.
@@ -62,6 +63,8 @@ Settings are saved when the Settings window closes, when *Always on top* is togg
     ├── App.xaml / App.xaml.cs      # Startup, single-instance mutex, shutdown handling
     ├── MainWindow.xaml / .cs       # Gadget window, tray icon, check scheduler, save/load
     ├── SettingsWindow.xaml / .cs   # Target management and options
+    ├── Controls/
+    │   └── IntervalCountdownBar.cs # Animated interval countdown line
     ├── Models/
     │   ├── PingTargetViewModel.cs  # Per-target runtime state and display values
     │   └── TargetConfig.cs         # Persisted target definition, URL auto-detection

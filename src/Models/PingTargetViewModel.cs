@@ -16,6 +16,7 @@ namespace ConnectivityGadget.Models
         private int _windowSize = 10;
         private int _timeoutMs = TargetConfig.DefaultPingTimeoutMs;
         private DateTime _nextCheckUtc = DateTime.MinValue;
+        private DateTime _cycleStartUtc = DateTime.MinValue;
         private Brush _statusColor = Brushes.Gray;
         private DropShadowEffect _glowEffect = new();
         private string _latencyText = "-- ms";
@@ -93,12 +94,13 @@ namespace ConnectivityGadget.Models
             set
             {
                 int clamped = Math.Max(1, Math.Min(3600, value));
-                bool shorter = clamped < _intervalSeconds;
                 _intervalSeconds = clamped;
-                // A shorter interval takes effect right away instead of after
-                // the previously scheduled (longer) wait.
-                DateTime earliest = DateTime.UtcNow.AddSeconds(clamped);
-                if (shorter && _nextCheckUtc > earliest) _nextCheckUtc = earliest;
+                // A changed interval applies to the current cycle right away:
+                // the next check is due one (new) interval after the current
+                // cycle started (immediately if that is already past). This is
+                // also exactly where the interval countdown line ends.
+                if (_cycleStartUtc != DateTime.MinValue)
+                    _nextCheckUtc = _cycleStartUtc.AddSeconds(clamped);
                 OnPropertyChanged(nameof(IntervalSeconds));
             }
         }
@@ -132,6 +134,14 @@ namespace ConnectivityGadget.Models
         {
             get => _nextCheckUtc;
             set { _nextCheckUtc = value; }
+        }
+
+        /// <summary>UTC time at which the current check cycle started (the
+        /// last check start). Drives the interval countdown line.</summary>
+        public DateTime CycleStartUtc
+        {
+            get => _cycleStartUtc;
+            set { _cycleStartUtc = value; OnPropertyChanged(nameof(CycleStartUtc)); }
         }
 
         public Brush StatusColor

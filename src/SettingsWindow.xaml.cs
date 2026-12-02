@@ -21,6 +21,7 @@ namespace ConnectivityGadget
 
             // Initialize the "Always on top" option from the gadget's current state.
             TopmostCheck.IsChecked = owner?.Topmost == true;
+            CountdownCheck.IsChecked = (owner as MainWindow)?.ShowIntervalCountdown == true;
 
             // Ready to type a new address right away.
             Loaded += (_, _) => HostInput.Focus();
@@ -41,6 +42,14 @@ namespace ConnectivityGadget
             if (_owner is MainWindow gadget)
             {
                 gadget.ApplyTopmostSetting(TopmostCheck.IsChecked == true);
+            }
+        }
+
+        private void CountdownCheck_Click(object sender, RoutedEventArgs e)
+        {
+            if (_owner is MainWindow gadget)
+            {
+                gadget.ApplyIntervalCountdownSetting(CountdownCheck.IsChecked == true);
             }
         }
 
