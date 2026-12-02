@@ -1,5 +1,8 @@
 using System;
+using System.Diagnostics;
 using System.Linq;
+using System.Net;
+using System.Net.Sockets;
 using System.Net.Http;
 using System.Net.NetworkInformation;
 using System.Reflection;
@@ -75,21 +78,59 @@ namespace ConnectivityGadget.Services
             }
         }
 
+        /// <summary>
+        /// ICMP check whose total duration — host-name lookup PLUS ping — is
+        /// limited by the target's timeout. Ping.SendPingAsync(hostName, …)
+        /// applies the timeout only to the echo itself; resolving a
+        /// non-existent name can take several seconds on a domain network
+        /// (DNS suffixes, LLMNR/NetBIOS fallback), which used to stall the
+        /// target far beyond its timeout. So the name is resolved here with
+        /// its own deadline, and the ping gets whatever time is left.
+        /// </summary>
         private static async Task<bool> CheckPingAsync(PingTargetViewModel target, int timeoutMs)
         {
-            PingReply? reply;
+            PingReply? reply = null;
             try
             {
-                using var ping = new Ping();
-                reply = await ping.SendPingAsync(target.Host, timeoutMs);
+                var clock = Stopwatch.StartNew();
+                IPAddress? address = await ResolveAsync(target.Host, timeoutMs);
+                int remainingMs = timeoutMs - (int)clock.ElapsedMilliseconds;
+                if (address != null && remainingMs > 0)
+                {
+                    using var ping = new Ping();
+                    reply = await ping.SendPingAsync(address, remainingMs);
+                }
             }
             catch
             {
-                reply = null;
+                reply = null; // lookup failure/timeout or ping error
             }
 
             target.UpdateStatus(reply);
             return reply != null && reply.Status == IPStatus.Success;
+        }
+
+        /// <summary>
+        /// Returns the address to ping: the host itself if it is an IP literal,
+        /// otherwise the first IPv4 (else first) address of the name. Returns
+        /// null if the name does not resolve; throws TimeoutException if the
+        /// lookup does not finish within <paramref name="timeoutMs"/>.
+        /// </summary>
+        private static async Task<IPAddress?> ResolveAsync(string host, int timeoutMs)
+        {
+            if (IPAddress.TryParse(host, out IPAddress? literal))
+                return literal;
+
+            using var cts = new CancellationTokenSource(timeoutMs);
+            Task<IPAddress[]> lookup = Dns.GetHostAddressesAsync(host, cts.Token);
+            // If the OS lookup ignores cancellation, stop waiting anyway and
+            // observe its eventual failure so it is never reported as an
+            // unobserved task exception.
+            _ = lookup.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+            IPAddress[] addresses = await lookup.WaitAsync(TimeSpan.FromMilliseconds(timeoutMs));
+
+            return addresses.FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork)
+                   ?? addresses.FirstOrDefault();
         }
 
         private static async Task<bool> CheckUrlAsync(PingTargetViewModel target, int timeoutMs)

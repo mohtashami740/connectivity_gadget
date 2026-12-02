@@ -122,6 +122,14 @@ namespace ConnectivityGadget
             Close();
         }
 
+        private void About_Click(object sender, RoutedEventArgs e)
+        {
+            if (_owner is MainWindow gadget)
+                gadget.ShowAbout(this);
+            else
+                new AboutWindow { Owner = this }.ShowDialog();
+        }
+
         protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
         {
             // Alias and timeout fields commit on LostFocus. Closing with Esc or

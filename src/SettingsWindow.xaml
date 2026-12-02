@@ -453,9 +453,12 @@
         </Border>
 
         <!-- ===== Footer ===== -->
-        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
-            <Button Content="Close" Click="Close_Click" IsCancel="True" MinWidth="96"
+        <Grid Grid.Row="4" Margin="0,16,0,0">
+            <Button Content="About" Click="About_Click" MinWidth="96" HorizontalAlignment="Left"
+                    Style="{StaticResource SecondaryButton}"
+                    ToolTip="Version, build date and repository address"/>
+            <Button Content="Close" Click="Close_Click" IsCancel="True" MinWidth="96" HorizontalAlignment="Right"
                     Style="{StaticResource SecondaryButton}"/>
-        </StackPanel>
+        </Grid>
     </Grid>
 </Window>

@@ -6,10 +6,26 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>false</UseWindowsForms>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>1.8.0</Version>
-    <AssemblyVersion>1.8.0.0</AssemblyVersion>
-    <FileVersion>1.8.0.0</FileVersion>
+    <Version>1.9.0</Version>
+    <AssemblyVersion>1.9.0.0</AssemblyVersion>
+    <FileVersion>1.9.0.0</FileVersion>
+    <!-- Shown in the About window -->
+    <RepositoryUrl>https://github.com/mohtashami740/connectivity_gadget</RepositoryUrl>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Embedded into the assembly and read by Services/AppInfo.cs.
+         BuildTimeUtc is refreshed on every build (.NET does not record the
+         compile time otherwise; the PE timestamp of deterministic builds is
+         a hash, not a date). -->
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>BuildTimeUtc</_Parameter1>
+      <_Parameter2>$([System.DateTime]::UtcNow.ToString("o"))</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>RepositoryUrl</_Parameter1>
+      <_Parameter2>$(RepositoryUrl)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Hardcodet.NotifyIcon.Wpf" Version="2.0.1" />
     <Content Include="app.ico" />
