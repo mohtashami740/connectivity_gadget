@@ -32,15 +32,23 @@ Default targets on first run: `8.8.8.8` and `1.1.1.1` (ping).
 | --- | --- | --- |
 | [1.9.0](https://github.com/mohtashami740/connectivity_gadget/releases/tag/v1.9.0) | 2026-12-02 | First released version. |
 
-Releases are published as Git tags (`vX.Y.Z`) on the [Releases page](https://github.com/mohtashami740/connectivity_gadget/releases). No prebuilt binaries are attached; build a release from its tag:
+### Download and run
 
-```bash
-git clone https://github.com/mohtashami740/connectivity_gadget.git
-cd connectivity_gadget
-git checkout v1.9.0
-cd src
-dotnet build -c Release
-```
+1. Install the free **.NET 8 Desktop Runtime (x64)** if it is not installed yet: <https://dotnet.microsoft.com/download/dotnet/8.0> (".NET Desktop Runtime 8.0.x", Windows x64).
+2. Download `ConnectivityGadget-vX.Y.Z-win-x64.zip` from the [Releases page](https://github.com/mohtashami740/connectivity_gadget/releases), extract it and start `ConnectivityGadget.exe`.
+
+The program is a single small `.exe` (framework-dependent, not code-signed), so Windows SmartScreen may show an "unknown publisher" warning on first start (*More info → Run anyway*).
+
+### How releases are made
+
+Builds and releases run automatically on GitHub Actions (Windows build machines):
+
+| Workflow | When | What |
+| --- | --- | --- |
+| `.github/workflows/build.yml` | Every pull request into `main` | Compiles the app; the built `ConnectivityGadget.exe` is attached to the run (*Actions* tab → run → *Artifacts*) for testing before merge. |
+| `.github/workflows/release.yml` | Every push to `main` (merged PR) | Reads `<Version>` from `src/ConnectivityGadget.csproj`. If the tag `vX.Y.Z` does not exist yet, compiles the app, creates the tag and a GitHub release with the zipped `.exe`. Release notes come from `doc/release-notes/vX.Y.Z.md` if present, otherwise GitHub generates them. If the version was not bumped, nothing is released. |
+
+To publish a new release: bump `<Version>` (and `AssemblyVersion`/`FileVersion`) in the csproj, optionally add `doc/release-notes/vX.Y.Z.md`, and merge into `main`.
 
 ## Requirements
 
@@ -74,8 +82,12 @@ Settings are saved when the Settings window closes, when *Always on top* or *Sho
 ```
 .
 ├── README.md
+├── .github/workflows/
+│   ├── build.yml                   # Build check for pull requests
+│   └── release.yml                 # Automatic tag + release on main
 ├── doc/
-│   └── SRS.md                      # Software Requirements Specification
+│   ├── SRS.md                      # Software Requirements Specification
+│   └── release-notes/              # Release notes per version (vX.Y.Z.md)
 └── src/
     ├── ConnectivityGadget.csproj   # .NET 8 WPF project, version number
     ├── app.ico                     # Application (exe) icon, 16/32/48 px
