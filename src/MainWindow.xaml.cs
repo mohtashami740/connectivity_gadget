@@ -36,20 +36,48 @@ namespace ConnectivityGadget
         }
 
         /// <summary>Application version, read from the assembly (set via &lt;Version&gt; in the .csproj).</summary>
-        private static string AppVersion =>
-            Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.0.0";
+        private static string AppVersion => AppInfo.Version;
+
+        private AboutWindow? _aboutWindow;
+
+        /// <summary>
+        /// Shows the About window (tray "About" item or the Settings window's
+        /// About button). If it is already open it is brought to the front
+        /// instead of opening a second one.
+        /// </summary>
+        public void ShowAbout(Window? owner = null)
+        {
+            if (_aboutWindow != null)
+            {
+                _aboutWindow.Activate();
+                return;
+            }
+
+            _aboutWindow = new AboutWindow();
+            // Owner: the caller, else an open Settings window, else the gadget.
+            Window ownerWindow = owner ?? (Window?)_settingsWindow ?? this;
+            if (ownerWindow.IsVisible)
+                _aboutWindow.Owner = ownerWindow;
+            else
+                _aboutWindow.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            try
+            {
+                _aboutWindow.ShowDialog();
+            }
+            finally
+            {
+                _aboutWindow = null;
+            }
+        }
 
         private void InitTrayIcon()
         {
             var menu = new ContextMenu();
 
-            // Version info (display-only, disabled so it cannot be clicked)
-            var versionItem = new MenuItem
-            {
-                Header = $"Version {AppVersion}",
-                IsEnabled = false
-            };
-            menu.Items.Add(versionItem);
+            // About: version, build time and repository address.
+            var aboutItem = new MenuItem { Header = "About" };
+            aboutItem.Click += (s, e) => ShowAbout();
+            menu.Items.Add(aboutItem);
 
             menu.Items.Add(new Separator());
 

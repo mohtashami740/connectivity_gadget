@@ -2,7 +2,7 @@
 
 ## Connectivity Gadget
 
-**Version covered:** 1.8.0
+**Version covered:** 1.9.0
 **Platform:** Microsoft Windows 10/11 (x64), .NET 8 (WPF)
 **Repository:** https://github.com/mohtashami740/connectivity_gadget (source in `src/`)
 
@@ -55,12 +55,13 @@ Standalone WPF application `ConnectivityGadget.exe`, built from `src/Connectivit
 3. Compute and show a rolling connection percentage with a color-coded progress bar.
 4. Per-target alias (display name), mode, interval, window size and timeout.
 5. Persist settings in `%APPDATA%\ConnectivityGadget\settings.json`.
-6. Run in the system tray with a context menu (Version, Settings, Exit, Open diagnostics log…).
+6. Run in the system tray with a context menu (About, Settings, Exit, Open diagnostics log…).
 7. Desktop-gadget behavior: stay visible after Win+D when "Always on top" is off.
 8. Optional "Always on top" mode (default **off**).
 9. Optional interval countdown line under each target (default **off**).
 10. Write a diagnostics log to `%LOCALAPPDATA%\ConnectivityGadget\logs\gadget.log`.
 11. Allow only a single running instance.
+12. Show an About window with version, build date/time and repository address.
 
 ### 2.3 User Characteristics
 Technical desktop users who want at-a-glance visibility of network/service health. Single local user; no authentication.
@@ -113,7 +114,7 @@ Check semantics:
 
 | ID | Requirement |
 |---|---|
-| FR-2.5 | **Ping mode:** ICMP echo using the target's timeout. Success = reply status `Success`; latency = round-trip time. |
+| FR-2.5 | **Ping mode:** the target's timeout limits the **whole** check: a host name is first resolved to an address (first IPv4 address, else the first address) with the timeout as deadline, then the ICMP echo is sent to that address with the time remaining. An IP address is pinged directly. A name that does not resolve, or does not resolve in time, is a failure. Success = reply status `Success`; latency = round-trip time of the echo. |
 | FR-2.6 | **URL mode:** HTTP GET (`ResponseHeadersRead`, redirects followed, no cookies, User-Agent `ConnectivityGadget/X.Y.Z`) cancelled after the target's timeout. Success = a response with status code < 500; latency = time to response headers. Timeouts, DNS/connection/TLS errors count as failures. |
 | FR-2.7 | **Scheduling:** a scheduler loop ticks every 250 ms and starts a check for every target that is not already being checked and whose next-check time has passed. The next-check time is set to *start of check + interval* before the check runs. At most one check per target runs at a time; if a check takes longer than the interval, the next one starts right after it finishes. Changing a target's interval applies to the current cycle immediately: the next check becomes due one new interval after the current cycle started (at once if that time has passed), which is also where the countdown line (FR-1.7) ends. |
 | FR-2.8 | **Connection %:** after each check the result is appended to the target's sample window, the oldest samples beyond the window size are dropped, and the percentage = successful ÷ kept samples × 100 (integer). |
@@ -125,7 +126,7 @@ Check semantics:
 | FR-3.1 | Title "Settings", 900×720, minimum 880×620, centered on the gadget, opened modally. Light gray background with a page title and subtitle, and three white rounded "card" sections: **Monitored targets**, **Add target**, **Options**; a **Close** button in the footer. Text boxes are rounded with an accent border on focus; buttons are rounded (primary blue for *Add target*, white secondary for *Close*, red-text for *Remove selected*). Focus starts in the Address box. |
 | FR-3.2 | **Monitored targets** card: title with a target-count badge, a column header row (Address, Alias, Latency, Interval (s), Window, Timeout (ms), Connection) aligned with fixed-width columns in the rows, and one row per target (data template, never raw class names): LED, address with a mode badge, editable **alias**, latency, editable **interval**, **window** and **timeout**, and a slim progress bar with the connection %. Interval and window apply while typing; alias and timeout apply when their field loses focus or when the Settings window closes. Rows highlight on hover; the selected row has a tinted background and a blue left accent; focusing a field in a row selects that row. The list never scrolls horizontally; long addresses are trimmed with an ellipsis (full address in the tooltip). With no targets, the card shows "No targets yet. Add an IP address, host name or URL below." |
 | FR-3.3 | **Add target** card: labeled fields Address, Alias (optional) and Mode (Auto / Ping / URL) and an **Add target** button (default button; Enter in the Address or Alias box also adds). Empty input is ignored. A help text below explains ping vs URL detection and that the alias is display-only. |
-| FR-3.4 | **Remove selected** (in the targets card header, disabled while no row is selected) removes the selected target and selects the next row; **Close** closes the window (also Esc). |
+| FR-3.4 | **Remove selected** (in the targets card header, disabled while no row is selected) removes the selected target and selects the next row. Footer: **About** (left) opens the About window (FR-8); **Close** (right) closes the window (also Esc). |
 | FR-3.5 | **Options** card: **Always on top** checkbox, initialized from the gadget's state, applied immediately and saved, with a description that leaving it off keeps the gadget visible after Win+D; and **Show interval countdown** checkbox (FR-1.7), initialized from the gadget's state, applied immediately and saved, with a description of the line. |
 | FR-3.6 | Removing a target saves settings immediately. Removing the last target leaves the gadget visible with the empty-state hint (FR-1.3). |
 
@@ -141,9 +142,9 @@ Check semantics:
 | ID | Requirement |
 |---|---|
 | FR-5.1 | A tray icon (a green circle drawn at runtime) is shown with tooltip `Connectivity Gadget vX.Y.Z`. `app.ico` (16/32/48 px) is the executable's icon. |
-| FR-5.2 | Context menu: **Version X.Y.Z** (disabled, display only), **Settings** (shows the gadget if hidden and opens Settings), **Exit** (saves settings, removes the keyboard hook, disposes the tray icon, quits), **Open diagnostics log…** (opens `gadget.log` with the default app, or reports that it does not exist yet). |
+| FR-5.2 | Context menu: **About** (opens the About window, FR-8), **Settings** (shows the gadget if hidden and opens Settings), **Exit** (saves settings, removes the keyboard hook, disposes the tray icon, quits), **Open diagnostics log…** (opens `gadget.log` with the default app, or reports that it does not exist yet). |
 | FR-5.3 | Double-clicking the tray icon opens the Settings window, the same as the **Settings** menu item. If Settings is already open it is brought to the front; a second Settings window is never opened. |
-| FR-5.4 | All displayed versions come from `<Version>` in the csproj (assembly version). |
+| FR-5.4 | All displayed versions (tray tooltip, About window, log) come from `<Version>` in the csproj (assembly version). |
 
 ### 3.7 Desktop-Gadget Behavior / Win+D (FR-6)
 | ID | Requirement |
@@ -157,14 +158,21 @@ Check semantics:
 | FR-6.7 | **Win+D keyboard hook:** a low-level keyboard hook detects Win+D. If hosted, the event is only logged. Otherwise hosting is retried and, 400 ms later, the gadget un-minimizes itself if needed and re-evaluates the desktop state (FR-6.4). |
 | FR-6.8 | Turning Always on top **on** detaches the gadget to a top-level `WS_POPUP` window at the same screen position and makes it topmost; the fallback tracking is inactive in this mode. Turning it off re-attaches. Closing the window detaches first and removes the WinEvent hooks. |
 
-### 3.8 Diagnostics & Logging (FR-7)
+### 3.8 About Window (FR-8)
+| ID | Requirement |
+|---|---|
+| FR-8.1 | Opened from the tray menu item **About** and from the **About** button in the Settings window footer. Modal, owned by the window it was opened from (Settings if open, else the gadget), not shown in the taskbar. If it is already open, it is brought to the front instead of opening a second one. |
+| FR-8.2 | Same visual style as the Settings window: light background, white rounded card with an app badge, the name "Connectivity Gadget" and a one-line description, then **Version** (from `<Version>`), **Built** (compile date/time in local time, `yyyy-MM-dd HH:mm:ss`) and **Repository** (clickable link that opens in the default browser). **OK** closes it (also Enter/Esc). |
+| FR-8.3 | The compile time is embedded at build time as assembly metadata `BuildTimeUtc` (UTC, refreshed on every build); the repository address comes from `<RepositoryUrl>` in the csproj, embedded as assembly metadata `RepositoryUrl`. If the build time is missing, "unknown" is shown. |
+
+### 3.9 Diagnostics & Logging (FR-7)
 | ID | Requirement |
 |---|---|
 | FR-7.1 | Log file `%LOCALAPPDATA%\ConnectivityGadget\logs\gadget.log`, recreated at each start, lines prefixed with time (ms) and thread id. |
 | FR-7.2 | Logged events include: session start (version, OS, 64-bit), WinEvent hook installation, window state dumps (styles, visibility, minimized, rect, Z-order position) before/after attach and after Always on top changes, attach/detach results (e.g. `DoAttach: hosted in WorkerW 0x… visible=True iconic=False`), the first hosting failure, host lost/hidden re-hosts, fallback raise/lower and self-restore events, Explorer restarts, Win+D detections, Exit. |
 | FR-7.3 | The keyboard hook is installed when the gadget window is created and removed on tray Exit. It never blocks or throws into the hook chain. |
 
-### 3.9 Non-Functional Requirements (NFR)
+### 3.10 Non-Functional Requirements (NFR)
 | ID | Requirement |
 |---|---|
 | NFR-1 | Lightweight: low idle CPU and a memory footprint typical of a small WPF app. Animations on the gadget are frame-rate limited (FR-1.7). |
@@ -229,6 +237,8 @@ PingTargetViewModel (runtime only)
 | D16 | Optional per-target alias used only for display; the address stays the check target and is shown as a tooltip | Friendly names for long URLs/IPs without losing the real address |
 | D17 | Settings window restyled with cards, column headers and custom control templates, defined locally in `SettingsWindow.xaml` | A cleaner, more readable Settings window without affecting the gadget's own styles |
 | D18 | Interval countdown as a thin line under each row (not a second bar), colored like the status dot, restarted at check start, animated with a frame-rate-limited WPF animation, off by default | Shows check rate and last state without crowding the row; the transparent gadget window is redrawn on the CPU, so continuous animation must be cheap and optional |
+| D19 | Ping checks resolve the host name themselves with the target's timeout as deadline and ping the resolved address with the remaining time | `Ping.SendPingAsync(hostName)` does not include name resolution in its timeout; a non-existent name on a domain network stalled a 1 s target for 3–4 s at intervals (most likely whenever Windows' cached "name not found" answer expired) |
+| D20 | About window replaces the disabled "Version" tray item; build time and repository URL are embedded as assembly metadata from the csproj | .NET does not record the compile time; one source of truth for version, build time and repository address |
 
 ---
 
@@ -254,3 +264,5 @@ PingTargetViewModel (runtime only)
 9. With Always on top off, after Win+D the gadget is visible, and `gadget.log` shows either successful WorkerW hosting or the fallback raise/self-restore messages. Activating another window afterwards puts the gadget back behind it.
 10. Dragging the gadget while it is not hosted causes no UI stalls, and `gadget.log` contains no repeated once-per-second hosting messages.
 11. With *Show interval countdown* on, each row's line refills at every check and empties over the target's interval, in the status-dot color; turning it off hides the lines; the setting survives a restart. It is off on first run.
+12. A non-existent host name with interval 1 s and timeout 1000 ms fails at a steady once-per-second rhythm, with no multi-second pauses.
+13. Tray **About** and the Settings **About** button open the About window showing the csproj version, the build time of the running build and the repository link (opens the browser); a second click brings the open window to the front.
