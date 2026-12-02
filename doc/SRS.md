@@ -2,7 +2,7 @@
 
 ## Connectivity Gadget
 
-**Version covered:** 1.9.0 — first released version (Git tag `v1.9.0`, 2026-12-02)
+**Version covered:** 1.10.0 (Git tag `v1.10.0`); first released version: 1.9.0
 **Platform:** Microsoft Windows 10/11 (x64), .NET 8 (WPF)
 **Repository:** https://github.com/mohtashami740/connectivity_gadget (source in `src/`)
 
@@ -170,8 +170,9 @@ Check semantics:
 | ID | Requirement |
 |---|---|
 | FR-8.1 | Opened from the tray menu item **About** and from the **About** button in the Settings window footer. Modal, owned by the window it was opened from (Settings if open, else the gadget), not shown in the taskbar. If it is already open, it is brought to the front instead of opening a second one. |
-| FR-8.2 | Same visual style as the Settings window: light background, white rounded card with an app badge, the name "Connectivity Gadget" and a one-line description, then **Version** (from `<Version>`), **Built** (compile date/time in local time, `yyyy-MM-dd HH:mm:ss`) and **Repository** (clickable link that opens in the default browser). **OK** closes it (also Enter/Esc). |
+| FR-8.2 | Same visual style as the Settings window: light background, white rounded card with an app badge, the name "Connectivity Gadget" and a one-line description, then **Version** (from `<Version>`), **Built** (compile date/time in local time, `yyyy-MM-dd HH:mm:ss`), **Source** (the Git commit the program was built from: "commit" + short 7-character hash as a link to that commit in the repository, full hash in the tooltip; "unknown (not built from a Git checkout)" otherwise) and **Repository** (clickable link that opens in the default browser). **OK** closes it (also Enter/Esc). |
 | FR-8.3 | The compile time is embedded at build time as assembly metadata `BuildTimeUtc` (UTC, refreshed on every build); the repository address comes from `<RepositoryUrl>` in the csproj, embedded as assembly metadata `RepositoryUrl`. If the build time is missing, "unknown" is shown. |
+| FR-8.4 | The source revision is read from the assembly's informational version (`X.Y.Z+<commit>`), which the .NET SDK fills from the Git checkout (`IncludeSourceRevisionInInformationalVersion`, Source Link). The GitHub workflows pass the built commit explicitly (`-p:SourceRevisionId=<commit>`). Pull-request builds report GitHub's temporary merge commit of the PR. |
 
 ### 3.10 Non-Functional Requirements (NFR)
 | ID | Requirement |
@@ -267,7 +268,7 @@ PingTargetViewModel (runtime only)
 10. Dragging the gadget while it is not hosted causes no UI stalls, and `gadget.log` contains no repeated once-per-second hosting messages.
 11. With *Show interval countdown* on, each row's line refills at every check and empties over the target's interval, in the status-dot color; turning it off hides the lines; the setting survives a restart. It is off on first run.
 12. A non-existent host name with interval 1 s and timeout 1000 ms fails at a steady once-per-second rhythm, with no multi-second pauses.
-13. Tray **About** and the Settings **About** button open the About window showing the csproj version, the build time of the running build and the repository link (opens the browser); a second click brings the open window to the front.
+13. Tray **About** and the Settings **About** button open the About window showing the csproj version, the build time of the running build, the source commit (link opens that commit) and the repository link (opens the browser); a second click brings the open window to the front.
 
 ---
 
@@ -276,11 +277,13 @@ PingTargetViewModel (runtime only)
 | Version | Date | Git tag | Notes |
 |---|---|---|---|
 | 1.9.0 | 2026-12-02 | `v1.9.0` | **First released version.** Covers all functionality specified in this document. Earlier version numbers (up to 1.8.0) were development builds and were not released. |
+| 1.10.0 | 2026-12-02 | `v1.10.0` | About window shows the source revision (Git commit); workflows on current GitHub action versions. |
 
 ### 8.1 Build and Release Process
 | ID | Requirement |
 |---|---|
 | REL-1 | Every pull request into `main` is compiled on a GitHub-hosted Windows machine (`.github/workflows/build.yml`); the built program is attached to the run as an artifact. A failed build is visible on the PR before merging. |
 | REL-2 | Every push to `main` runs `.github/workflows/release.yml`: it reads `<Version>` from the csproj and, if no release `vX.Y.Z` exists, compiles the app and publishes a GitHub release tagged `vX.Y.Z` on that commit, marked as latest. If the version is unchanged, nothing is released. If the build fails, no release is created. |
-| REL-3 | The release asset is `ConnectivityGadget-vX.Y.Z-win-x64.zip` containing a framework-dependent single-file `ConnectivityGadget.exe` (`dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true`); it requires the .NET 8 Desktop Runtime (x64). The executable is not code-signed. |
+| REL-3 | The release asset is `ConnectivityGadget-vX.Y.Z-win-x64.zip` containing a framework-dependent single-file `ConnectivityGadget.exe` (`dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:SourceRevisionId=<commit>`); it requires the .NET 8 Desktop Runtime (x64). The executable is not code-signed. |
+| REL-5 | Workflows use current major versions of the GitHub actions (`actions/checkout@v7`, `actions/setup-dotnet@v6`, `actions/upload-artifact@v7`), which run on Node.js 24. |
 | REL-4 | Release notes are taken from `doc/release-notes/vX.Y.Z.md` if that file exists, otherwise generated by GitHub. |
