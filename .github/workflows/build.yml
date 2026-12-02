@@ -1,0 +1,34 @@
+# Build check: compiles the app on Windows for every pull request into main
+# and attaches the built program to the run (Actions tab -> run -> Artifacts)
+# so a PR can be tested before it is merged.
+name: Build
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      # Framework-dependent single-file exe (needs the .NET 8 Desktop Runtime).
+      - name: Build
+        run: >
+          dotnet publish src/ConnectivityGadget.csproj -c Release -r win-x64
+          --self-contained false -p:PublishSingleFile=true -o publish
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ConnectivityGadget-pr${{ github.event.pull_request.number }}-win-x64
+          path: publish/ConnectivityGadget.exe
+          retention-days: 14
