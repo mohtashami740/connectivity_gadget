@@ -42,7 +42,9 @@ namespace ConnectivityGadget.Services
             // Schedule the next check BEFORE awaiting, measured from the start
             // of this check. If a check takes longer than the interval, the next
             // one starts as soon as this one finishes.
-            target.NextCheckUtc = DateTime.UtcNow.AddSeconds(Math.Max(1, target.IntervalSeconds));
+            DateTime startUtc = DateTime.UtcNow;
+            target.CycleStartUtc = startUtc;
+            target.NextCheckUtc = startUtc.AddSeconds(Math.Max(1, target.IntervalSeconds));
 
             try
             {

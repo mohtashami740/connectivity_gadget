@@ -2,7 +2,7 @@
 
 ## Connectivity Gadget
 
-**Version covered:** 1.7.1
+**Version covered:** 1.8.0
 **Platform:** Microsoft Windows 10/11 (x64), .NET 8 (WPF)
 **Repository:** https://github.com/mohtashami740/connectivity_gadget (source in `src/`)
 
@@ -58,8 +58,9 @@ Standalone WPF application `ConnectivityGadget.exe`, built from `src/Connectivit
 6. Run in the system tray with a context menu (Version, Settings, Exit, Open diagnostics log…).
 7. Desktop-gadget behavior: stay visible after Win+D when "Always on top" is off.
 8. Optional "Always on top" mode (default **off**).
-9. Write a diagnostics log to `%LOCALAPPDATA%\ConnectivityGadget\logs\gadget.log`.
-10. Allow only a single running instance.
+9. Optional interval countdown line under each target (default **off**).
+10. Write a diagnostics log to `%LOCALAPPDATA%\ConnectivityGadget\logs\gadget.log`.
+11. Allow only a single running instance.
 
 ### 2.3 User Characteristics
 Technical desktop users who want at-a-glance visibility of network/service health. Single local user; no authentication.
@@ -94,6 +95,7 @@ Technical desktop users who want at-a-glance visibility of network/service healt
 | FR-1.4 | LED color after a successful check: green < 50 ms, yellow < 100 ms, orange ≥ 100 ms. After a failed check: red, latency text `Timeout`. Gray before the first check. |
 | FR-1.5 | Connection bar and text color: green = 100 %, yellow ≥ 80 %, red < 80 %. |
 | FR-1.6 | The window carries `WS_EX_TOOLWINDOW` and `WS_EX_NOACTIVATE` (not in Alt+Tab, does not take focus). |
+| FR-1.7 | **Interval countdown** (global option *Show interval countdown*, default off): when enabled, each target row shows a 2 px line under its content. The line is full when a check of that target starts and shrinks linearly to zero at *check start + interval*. Its color is the target's status-dot color (FR-1.4), i.e. the result of the last completed check (gray before the first result); it changes when a new result arrives. If the interval ends while a check is still running, the line stays empty until the next check starts. A faint track shows the full length. The animation is limited to 20 frames per second and does not run while the option is off. |
 
 ### 3.3 Targets and Checks (FR-2)
 Each target has an address and five settings:
@@ -113,24 +115,24 @@ Check semantics:
 |---|---|
 | FR-2.5 | **Ping mode:** ICMP echo using the target's timeout. Success = reply status `Success`; latency = round-trip time. |
 | FR-2.6 | **URL mode:** HTTP GET (`ResponseHeadersRead`, redirects followed, no cookies, User-Agent `ConnectivityGadget/X.Y.Z`) cancelled after the target's timeout. Success = a response with status code < 500; latency = time to response headers. Timeouts, DNS/connection/TLS errors count as failures. |
-| FR-2.7 | **Scheduling:** a scheduler loop ticks every 250 ms and starts a check for every target that is not already being checked and whose next-check time has passed. The next-check time is set to *start of check + interval* before the check runs. At most one check per target runs at a time; if a check takes longer than the interval, the next one starts right after it finishes. Shortening a target's interval takes effect immediately instead of after the previously scheduled wait. |
+| FR-2.7 | **Scheduling:** a scheduler loop ticks every 250 ms and starts a check for every target that is not already being checked and whose next-check time has passed. The next-check time is set to *start of check + interval* before the check runs. At most one check per target runs at a time; if a check takes longer than the interval, the next one starts right after it finishes. Changing a target's interval applies to the current cycle immediately: the next check becomes due one new interval after the current cycle started (at once if that time has passed), which is also where the countdown line (FR-1.7) ends. |
 | FR-2.8 | **Connection %:** after each check the result is appended to the target's sample window, the oldest samples beyond the window size are dropped, and the percentage = successful ÷ kept samples × 100 (integer). |
 | FR-2.9 | Sample history belongs to each target instance: removing and re-adding an address, or listing the same address twice, never shares or inherits history. Changing a target's mode clears its history; a result of a check started under the previous mode is discarded. |
 
 ### 3.4 Settings Window (FR-3)
 | ID | Requirement |
 |---|---|
-| FR-3.1 | Title "Settings", 900×660, minimum 880×560, centered on the gadget, opened modally. Light gray background with a page title and subtitle, and three white rounded "card" sections: **Monitored targets**, **Add target**, **Options**; a **Close** button in the footer. Text boxes are rounded with an accent border on focus; buttons are rounded (primary blue for *Add target*, white secondary for *Close*, red-text for *Remove selected*). Focus starts in the Address box. |
+| FR-3.1 | Title "Settings", 900×720, minimum 880×620, centered on the gadget, opened modally. Light gray background with a page title and subtitle, and three white rounded "card" sections: **Monitored targets**, **Add target**, **Options**; a **Close** button in the footer. Text boxes are rounded with an accent border on focus; buttons are rounded (primary blue for *Add target*, white secondary for *Close*, red-text for *Remove selected*). Focus starts in the Address box. |
 | FR-3.2 | **Monitored targets** card: title with a target-count badge, a column header row (Address, Alias, Latency, Interval (s), Window, Timeout (ms), Connection) aligned with fixed-width columns in the rows, and one row per target (data template, never raw class names): LED, address with a mode badge, editable **alias**, latency, editable **interval**, **window** and **timeout**, and a slim progress bar with the connection %. Interval and window apply while typing; alias and timeout apply when their field loses focus or when the Settings window closes. Rows highlight on hover; the selected row has a tinted background and a blue left accent; focusing a field in a row selects that row. The list never scrolls horizontally; long addresses are trimmed with an ellipsis (full address in the tooltip). With no targets, the card shows "No targets yet. Add an IP address, host name or URL below." |
 | FR-3.3 | **Add target** card: labeled fields Address, Alias (optional) and Mode (Auto / Ping / URL) and an **Add target** button (default button; Enter in the Address or Alias box also adds). Empty input is ignored. A help text below explains ping vs URL detection and that the alias is display-only. |
 | FR-3.4 | **Remove selected** (in the targets card header, disabled while no row is selected) removes the selected target and selects the next row; **Close** closes the window (also Esc). |
-| FR-3.5 | **Options** card: **Always on top** checkbox, initialized from the gadget's state, applied immediately and saved, with a description that leaving it off keeps the gadget visible after Win+D. |
+| FR-3.5 | **Options** card: **Always on top** checkbox, initialized from the gadget's state, applied immediately and saved, with a description that leaving it off keeps the gadget visible after Win+D; and **Show interval countdown** checkbox (FR-1.7), initialized from the gadget's state, applied immediately and saved, with a description of the line. |
 | FR-3.6 | Removing a target saves settings immediately. Removing the last target leaves the gadget visible with the empty-state hint (FR-1.3). |
 
 ### 3.5 Persistence (FR-4)
 | ID | Requirement |
 |---|---|
-| FR-4.1 | `%APPDATA%\ConnectivityGadget\settings.json` (System.Text.Json, indented) stores `WindowLeft`, `WindowTop`, `WindowWidth`, `Topmost` and `TargetList` (each: `Address`, `Alias`, `Mode`, `IntervalSeconds`, `WindowSize`, `TimeoutMs`). A missing or 0 `TimeoutMs` (older files) means the mode default. |
+| FR-4.1 | `%APPDATA%\ConnectivityGadget\settings.json` (System.Text.Json, indented) stores `WindowLeft`, `WindowTop`, `WindowWidth`, `Topmost`, `ShowIntervalCountdown` (default false; missing in older files = false) and `TargetList` (each: `Address`, `Alias`, `Mode`, `IntervalSeconds`, `WindowSize`, `TimeoutMs`). A missing or 0 `TimeoutMs` (older files) means the mode default. |
 | FR-4.2 | On load: if `TargetList` is present it is used as is, **including an empty list** (no targets). If it is absent, a legacy plain-string `Targets` list is migrated. If neither exists, defaults `8.8.8.8` and `1.1.1.1` are used. The legacy list is never written back. |
 | FR-4.3 | A missing or corrupt file falls back to defaults without crashing. |
 | FR-4.4 | Settings are saved when the Settings window closes, when Always on top changes, when a target is removed, on tray Exit, and when the gadget window closes. |
@@ -165,7 +167,7 @@ Check semantics:
 ### 3.9 Non-Functional Requirements (NFR)
 | ID | Requirement |
 |---|---|
-| NFR-1 | Lightweight: low idle CPU and a memory footprint typical of a small WPF app. |
+| NFR-1 | Lightweight: low idle CPU and a memory footprint typical of a small WPF app. Animations on the gadget are frame-rate limited (FR-1.7). |
 | NFR-2 | Network checks are asynchronous, and window management never sleeps or polls on the UI thread. |
 | NFR-3 | The project builds with `dotnet build` without errors or warnings. |
 | NFR-4 | Versioning MAJOR.MINOR.PATCH; feature → minor, fix → patch. |
@@ -180,6 +182,7 @@ AppConfig                            (settings.json)
  ├─ WindowLeft, WindowTop : double   (default 100, 100)
  ├─ WindowWidth : double             (default 340)
  ├─ Topmost : bool                   (default false)
+ ├─ ShowIntervalCountdown : bool     (default false)
  ├─ TargetList : List<TargetConfig>? (null = never saved)
  └─ Targets : List<string>?          (legacy, read only)
 
@@ -197,6 +200,7 @@ PingTargetViewModel (runtime only)
  ├─ StatusColor, GlowEffect, LatencyText
  ├─ ConnectionPercent, ConnectionText, LossColor (bar/text color)
  ├─ NextCheckUtc : DateTime          (scheduler)
+ ├─ CycleStartUtc : DateTime         (last check start; countdown line)
  ├─ IsChecking : bool                (one check at a time)
  └─ Samples : Queue<bool>            (rolling window, per instance)
 ```
@@ -224,6 +228,7 @@ PingTargetViewModel (runtime only)
 | D15 | Per-target timeout, applied via a per-request cancellation token (HttpClient itself never times out) | Different targets need different disconnect detection |
 | D16 | Optional per-target alias used only for display; the address stays the check target and is shown as a tooltip | Friendly names for long URLs/IPs without losing the real address |
 | D17 | Settings window restyled with cards, column headers and custom control templates, defined locally in `SettingsWindow.xaml` | A cleaner, more readable Settings window without affecting the gadget's own styles |
+| D18 | Interval countdown as a thin line under each row (not a second bar), colored like the status dot, restarted at check start, animated with a frame-rate-limited WPF animation, off by default | Shows check rate and last state without crowding the row; the transparent gadget window is redrawn on the CPU, so continuous animation must be cheap and optional |
 
 ---
 
@@ -248,3 +253,4 @@ PingTargetViewModel (runtime only)
 8. Exit quits cleanly and saves settings; restart restores position, Always on top and targets including timeouts (legacy `Targets` lists are migrated).
 9. With Always on top off, after Win+D the gadget is visible, and `gadget.log` shows either successful WorkerW hosting or the fallback raise/self-restore messages. Activating another window afterwards puts the gadget back behind it.
 10. Dragging the gadget while it is not hosted causes no UI stalls, and `gadget.log` contains no repeated once-per-second hosting messages.
+11. With *Show interval countdown* on, each row's line refills at every check and empties over the target's interval, in the status-dot color; turning it off hides the lines; the setting survives a restart. It is off on first run.
