@@ -141,6 +141,13 @@ namespace ConnectivityGadget
         /// "Settings" menu item).</summary>
         public void OpenSettingsFromTray()
         {
+            // A New/Edit window opened from the gadget is still open: finish
+            // that first.
+            if (_editWindow != null && _settingsWindow == null)
+            {
+                _editWindow.Activate();
+                return;
+            }
             if (!IsVisible) Show();
             OpenSettings();
         }
@@ -233,9 +240,10 @@ namespace ConnectivityGadget
                 {
                     Alias = target.Alias ?? "",
                     Mode = target.EffectiveMode,
-                    IntervalSeconds = target.IntervalSeconds,
+                    IntervalSeconds = target.EffectiveIntervalSeconds,
                     WindowSize = target.WindowSize,
                     TimeoutMs = target.EffectiveTimeoutMs,
+                    ClickAction = target.ClickAction ?? "",
                 };
                 Targets.Add(vm);
             }
@@ -281,9 +289,173 @@ namespace ConnectivityGadget
             }
         }
 
+        // ===== Mouse on the gadget =====
+        // Press and drag anywhere: move the gadget.
+        // Click on a target row: run its click action (if one is defined).
+        // Double-click on a target row: open it in the Edit window.
+        // A single click's action waits for the double-click time, so the
+        // first click of a double-click does not also run the action.
+
+        private readonly System.Windows.Threading.DispatcherTimer _clickTimer = new();
+        private PingTargetViewModel? _pendingClickTarget;
+
+        [DllImport("user32.dll")]
+        private static extern uint GetDoubleClickTime();
+
+        private static PingTargetViewModel? TargetFromSource(object source) => source switch
+        {
+            FrameworkElement fe => fe.DataContext as PingTargetViewModel,
+            FrameworkContentElement fce => fce.DataContext as PingTargetViewModel,
+            _ => null,
+        };
+
         private void Window_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
-            DragMove();
+            PingTargetViewModel? target = TargetFromSource(e.OriginalSource);
+
+            if (e.ClickCount >= 2)
+            {
+                CancelPendingClick();
+                if (target != null)
+                {
+                    e.Handled = true;
+                    EditTarget(target, this);
+                }
+                return;
+            }
+
+            double left = Left, top = Top;
+            DragMove(); // returns when the mouse button is released
+
+            bool moved = Math.Abs(Left - left) >= 1 || Math.Abs(Top - top) >= 1;
+            if (moved || target == null || !target.HasClickAction) return;
+
+            _pendingClickTarget = target;
+            _clickTimer.Stop();
+            _clickTimer.Interval = TimeSpan.FromMilliseconds(Math.Max(100, (int)GetDoubleClickTime()));
+            _clickTimer.Tick -= ClickTimer_Tick;
+            _clickTimer.Tick += ClickTimer_Tick;
+            _clickTimer.Start();
+        }
+
+        private void CancelPendingClick()
+        {
+            _clickTimer.Stop();
+            _pendingClickTarget = null;
+        }
+
+        private void ClickTimer_Tick(object? sender, EventArgs e)
+        {
+            var target = _pendingClickTarget;
+            CancelPendingClick();
+            // The target may have been deleted or edited in the meantime.
+            if (target == null || !Targets.Contains(target) || !target.HasClickAction) return;
+            RunClickAction(target);
+        }
+
+        /// <summary>Runs a target's click action and reports start errors.</summary>
+        public void RunClickAction(PingTargetViewModel target)
+        {
+            try
+            {
+                ClickActionRunner.Run(target.ClickAction, target.Host, target.Alias);
+            }
+            catch (Exception ex)
+            {
+                GadgetLog.Write($"ClickAction failed for {target.Host}: {ex.Message}");
+                MessageBox.Show(
+                    $"Could not run the click action of \"{target.DisplayName}\":\n\n" +
+                    $"{ClickActionRunner.Expand(target.ClickAction, target.Host, target.Alias)}\n\n{ex.Message}",
+                    "Connectivity Gadget", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
+        // ===== New / Edit target window =====
+
+        private TargetEditWindow? _editWindow;
+
+        /// <summary>Creates the New/Edit dialog with a suitable owner. Returns
+        /// null (and brings the open one to the front) if one is already open.</summary>
+        private TargetEditWindow? CreateEditWindow(PingTargetViewModel? existing, Window owner)
+        {
+            if (_editWindow != null)
+            {
+                _editWindow.Activate();
+                return null;
+            }
+
+            var dialog = new TargetEditWindow(existing);
+            // Not owned by the gadget while it is hosted inside the desktop
+            // window (a child window makes a poor owner); centered instead.
+            bool ownerUsable = owner.IsVisible && !(owner == this && _gadgetHelper?.IsAttached == true);
+            if (ownerUsable)
+            {
+                dialog.Owner = owner;
+            }
+            else
+            {
+                dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+                dialog.ShowInTaskbar = true;
+            }
+            return dialog;
+        }
+
+        private bool? ShowEditWindow(TargetEditWindow dialog)
+        {
+            _editWindow = dialog;
+            try
+            {
+                return dialog.ShowDialog();
+            }
+            finally
+            {
+                _editWindow = null;
+            }
+        }
+
+        /// <summary>Opens the New target window; adds and returns the new
+        /// target on OK, null on Cancel.</summary>
+        public PingTargetViewModel? NewTarget(Window owner)
+        {
+            var dialog = CreateEditWindow(null, owner);
+            if (dialog == null || ShowEditWindow(dialog) != true) return null;
+
+            var vm = new PingTargetViewModel(dialog.Address)
+            {
+                Mode = dialog.Mode,
+                Alias = dialog.Alias,
+                IntervalSeconds = dialog.IntervalSeconds,
+                WindowSize = dialog.WindowSize,
+                TimeoutMs = dialog.TimeoutMs,
+                ClickAction = dialog.ClickAction,
+            };
+            Targets.Add(vm);
+            SavePosition();
+            return vm;
+        }
+
+        /// <summary>Opens the Edit window for a target and applies the changes
+        /// on OK. Returns true if the target was changed.</summary>
+        public bool EditTarget(PingTargetViewModel target, Window owner)
+        {
+            var dialog = CreateEditWindow(target, owner);
+            if (dialog == null || ShowEditWindow(dialog) != true) return false;
+            if (!Targets.Contains(target)) return false; // deleted meanwhile
+
+            bool definitionChanged = target.Host != dialog.Address || target.Mode != dialog.Mode;
+            target.Host = dialog.Address;
+            target.Mode = dialog.Mode;
+            target.Alias = dialog.Alias;
+            target.IntervalSeconds = dialog.IntervalSeconds;
+            target.WindowSize = dialog.WindowSize;
+            target.TimeoutMs = dialog.TimeoutMs;
+            target.ClickAction = dialog.ClickAction;
+
+            // A different address or check method starts from scratch.
+            if (definitionChanged) target.ResetHistory();
+
+            SavePosition();
+            return true;
         }
 
         private void Settings_Click(object sender, RoutedEventArgs e)
@@ -357,6 +529,7 @@ namespace ConnectivityGadget
                 IntervalSeconds = t.IntervalSeconds,
                 WindowSize = t.WindowSize,
                 TimeoutMs = t.TimeoutMs,
+                ClickAction = t.ClickAction,
             }).ToList();
             _settingsService.Save(config);
         }
