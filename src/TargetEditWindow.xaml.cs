@@ -19,6 +19,11 @@ namespace ConnectivityGadget
         private string _lastMode;
         private bool _loading = true;
 
+        // The "address required" message is only shown once the user has
+        // typed in the Address box (a new, empty window shows no error; OK
+        // is disabled all the same).
+        private bool _addressTouched;
+
         /// <summary>Results, valid after the dialog returned true.</summary>
         public string Address { get; private set; } = "";
         public string Alias { get; private set; } = "";
@@ -81,6 +86,7 @@ namespace ConnectivityGadget
         private void Input_Changed(object sender, RoutedEventArgs e)
         {
             if (_loading) return;
+            if (ReferenceEquals(sender, AddressInput)) _addressTouched = true;
 
             string mode = CurrentMode();
             if (mode != _lastMode)
@@ -104,9 +110,11 @@ namespace ConnectivityGadget
             string mode = CurrentMode();
 
             string addressError = "";
-            if (address.Length == 0)
+            bool addressMissing = address.Length == 0;
+            if (addressMissing)
             {
-                addressError = "Enter an IP address, host name or URL.";
+                if (_addressTouched)
+                    addressError = "Enter an IP address, host name or URL.";
             }
             else if (mode == "url")
             {
@@ -140,7 +148,7 @@ namespace ConnectivityGadget
 
             UpdateLegend(timeoutOk ? timeout : (int?)null);
 
-            bool valid = addressError.Length == 0 && intervalOk && windowOk && timeoutOk;
+            bool valid = !addressMissing && addressError.Length == 0 && intervalOk && windowOk && timeoutOk;
             OkButton.IsEnabled = valid;
             if (valid)
             {
@@ -192,6 +200,7 @@ namespace ConnectivityGadget
 
         private void Ok_Click(object sender, RoutedEventArgs e)
         {
+            _addressTouched = true;
             if (!Validate()) return;
             Alias = AliasInput.Text.Trim();
             ClickAction = ActionInput.Text.Trim();
