@@ -2,6 +2,22 @@
 
 A small Windows desktop gadget (C# / WPF, .NET 8) that continuously checks the reachability of user-defined targets — hosts/IPs via ICMP ping or web endpoints via HTTP(S) GET — and shows the live latency and a rolling connection percentage for each one.
 
+## Screenshots
+
+**Gadget** — status dot (colored relative to each target's timeout), alias or address, latency, connection % and the optional interval countdown line:
+
+<img src="doc/images/gadget.png" alt="Gadget window" width="400">
+
+**Settings** — read-only target table with **New**, **Edit** and **Delete**, and the options:
+
+<img src="doc/images/settings.png" alt="Settings window" width="940">
+
+**New target / Edit target** — all settings of one target, a live legend of the status colors for the entered timeout, and the optional double-click action:
+
+<img src="doc/images/new-target.png" alt="New target window" width="420"> <img src="doc/images/edit-target.png" alt="Edit target window" width="420">
+
+The pictures show sample targets; on Windows the windows use the Segoe UI font and native drop-down and check-box styles.
+
 ## Features
 
 - **Borderless, semi-transparent gadget window** (≈ 340 px wide), draggable anywhere (press and drag), hidden from the taskbar and Alt+Tab.
@@ -94,6 +110,7 @@ Settings are saved when a target is added, edited or deleted, when *Always on to
 │   └── release.yml                 # Automatic tag + release on main
 ├── doc/
 │   ├── SRS.md                      # Software Requirements Specification
+│   ├── images/                     # Screenshots used in this README
 │   └── release-notes/              # Release notes per version (vX.Y.Z.md)
 └── src/
     ├── ConnectivityGadget.csproj   # .NET 8 WPF project, version number
