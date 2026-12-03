@@ -7,13 +7,13 @@ A small Windows desktop gadget (C# / WPF, .NET 8) that continuously checks the r
 - **Borderless, semi-transparent gadget window** (≈ 340 px wide), draggable anywhere (press and drag), hidden from the taskbar and Alt+Tab.
 - **One row per target** (or a hint to add targets when the list is empty) showing:
   - a status LED colored by latency **relative to the target's timeout**: green < 10 %, yellow 10–30 %, dark yellow 30–70 %, orange 70 % up to the timeout, red on timeout/failure (for a 200 ms timeout: < 20 / < 60 / < 140 / ≤ 200 ms);
-  - the target's **alias** if one is defined, otherwise its address, and the last latency (or `Timeout`); the tooltip shows the address and the click action;
+  - the target's **alias** if one is defined, otherwise its address, and the last latency (or `Timeout`); the tooltip shows the address and the click action (run by double-click);
   - a **connection percentage** with a progress bar: green = 100 %, yellow ≥ 80 %, red < 80 %.
 - **Two check modes**, auto-detected from the address or chosen explicitly:
   - **Ping** — ICMP echo; the timeout covers the host-name lookup and the echo together;
   - **URL** — HTTP GET (`http://` / `https://`); any response with status < 500 counts as success.
 - **Per-target settings**: address, optional alias (display name on the gadget), mode, check interval (1–3600 s, default 5 s for ping, 30 s for URL), number of intervals in the window (2–600 checks, default 10), timeout (50–30000 ms, default 200 ms for ping, 600 ms for URL) and an optional **click action**. The connection % is the share of successful checks among the last *window* checks; a check slower than the timeout counts as a failure.
-- **Click action** (optional): a command run when the target is **clicked** on the gadget, e.g. `putty -ssh %s` or `mstsc /v:%s`. `%s` is replaced by the address, `%a` by the alias (the address if there is no alias), `%%` by `%`. The first word is the program (found via `PATH`), the rest its arguments; use `cmd /c …` for shell commands. **Double-clicking** a target on the gadget opens its *Edit* window instead; dragging never runs the action.
+- **Click action** (optional): a command run when the target is **double-clicked** on the gadget, e.g. `putty -ssh %s` or `mstsc /v:%s`. `%s` is replaced by the address, `%a` by the alias (the address if there is no alias), `%%` by `%`. The first word is the program (found via `PATH`), the rest its arguments; use `cmd /c …` for shell commands. A single click or dragging never runs the action; targets are edited in the Settings window.
 - **Settings window** (⚙ button or tray menu): a read-only table of the targets (status, address and mode, alias, latency, connection, interval, window, timeout, click action) with the buttons **New**, **Edit** and **Delete** (Edit and Delete need a selected row; double-click or Enter edits, the Delete key deletes, deleting asks for confirmation), and *Options* (**Always on top**, **Show interval countdown**).
 - **New / Edit target window**: address, alias, mode (Auto / Ping / URL), interval, intervals in window, timeout with a live legend of the color limits, and the click action. Switching between ping and URL switches the interval and timeout defaults unless you changed them. Invalid input is explained under the field and OK stays disabled until it is fixed.
 - **About window** (tray *About* or the *About* button in Settings): version, build date/time, source revision (the Git commit it was built from, linked to GitHub) and repository link.
@@ -34,6 +34,7 @@ Default targets on first run: `8.8.8.8` and `1.1.1.1` (ping, 5 s interval, 200 m
 
 | Version | Date | Notes |
 | --- | --- | --- |
+| [1.11.1](https://github.com/mohtashami740/connectivity_gadget/releases/tag/v1.11.1) | 2026-12-03 | Fix: double-click on a target on the gadget runs its click action instead of opening Edit. |
 | [1.11.0](https://github.com/mohtashami740/connectivity_gadget/releases/tag/v1.11.0) | 2026-12-03 | New/Edit target window and New / Edit / Delete in Settings; click action per target; status colors relative to the timeout; new defaults. |
 | [1.10.0](https://github.com/mohtashami740/connectivity_gadget/releases/tag/v1.10.0) | 2026-12-02 | About window shows the source revision (Git commit); workflows on current GitHub action versions. |
 | [1.9.0](https://github.com/mohtashami740/connectivity_gadget/releases/tag/v1.9.0) | 2026-12-02 | First released version. |

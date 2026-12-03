@@ -27,7 +27,7 @@ namespace ConnectivityGadget.Models
         /// settings files) means the mode default: 200 ms ping, 600 ms URL.</summary>
         public int TimeoutMs { get; set; }
 
-        /// <summary>Optional command run when the target is clicked on the
+        /// <summary>Optional command run when the target is double-clicked on the
         /// gadget, e.g. "putty -ssh %s" (%s = address, %a = alias). Empty = none.</summary>
         public string ClickAction { get; set; } = "";
 

@@ -2,7 +2,7 @@
 
 ## Connectivity Gadget
 
-**Version covered:** 1.11.0 (Git tag `v1.11.0`); first released version: 1.9.0
+**Version covered:** 1.11.1 (Git tag `v1.11.1`); first released version: 1.9.0
 **Platform:** Microsoft Windows 10/11 (x64), .NET 8 (WPF)
 **Repository:** https://github.com/mohtashami740/connectivity_gadget (source in `src/`)
 
@@ -18,7 +18,7 @@ This SRS describes **Connectivity Gadget**, a lightweight Windows desktop gadget
 ### 1.2 Product Scope
 - A small gadget window listing monitored targets with live status.
 - A Settings window listing the targets (New / Edit / Delete) and the options, and a New/Edit target window.
-- An optional click action per target (a command such as `putty -ssh %s`).
+- An optional click action per target (a command such as `putty -ssh %s`), run by double-clicking the target on the gadget.
 - A system-tray icon with quick actions.
 - An About window with version, build date/time and repository address.
 - Persistent configuration across runs.
@@ -36,7 +36,7 @@ Out of scope: alert/notification popups, history charts, configurable color thre
 | Connection % | Successful samples ÷ samples currently kept × 100 |
 | Interval | Seconds between the starts of successive checks of a target |
 | Timeout | Milliseconds a single check may take before it counts as a failure; the status colors are fractions of it |
-| Click action | Optional command line run when a target is clicked on the gadget |
+| Click action | Optional command line run when a target is double-clicked on the gadget |
 | Progman / WorkerW / SHELLDLL_DefView | Explorer windows that make up the desktop layer |
 | Topmost | Window style keeping the window above all non-topmost windows |
 
@@ -65,7 +65,7 @@ Standalone WPF application `ConnectivityGadget.exe`, built from `src/Connectivit
 10. Write a diagnostics log to `%LOCALAPPDATA%\ConnectivityGadget\logs\gadget.log`.
 11. Allow only a single running instance.
 12. Show an About window with version, build date/time and repository address.
-13. Run a target's click action when it is clicked on the gadget; open the target's Edit window when it is double-clicked.
+13. Run a target's click action when it is double-clicked on the gadget.
 
 ### 2.3 User Characteristics
 Technical desktop users who want at-a-glance visibility of network/service health. Single local user; no authentication.
@@ -101,10 +101,10 @@ Technical desktop users who want at-a-glance visibility of network/service healt
 | FR-1.5 | Connection bar and text color: green = 100 %, yellow ≥ 80 %, red < 80 %. |
 | FR-1.6 | The window carries `WS_EX_TOOLWINDOW` and `WS_EX_NOACTIVATE` (not in Alt+Tab, does not take focus). |
 | FR-1.7 | **Interval countdown** (global option *Show interval countdown*, default off): when enabled, each target row shows a 2 px line under its content. The line is full when a check of that target starts and shrinks linearly to zero at *check start + interval*. Its color is the target's status-dot color (FR-1.4), i.e. the result of the last completed check (gray before the first result); it changes when a new result arrives. If the interval ends while a check is still running, the line stays empty until the next check starts. A faint track shows the full length. The animation is limited to 20 frames per second and does not run while the option is off. |
-| FR-1.8 | **Mouse on a target row:** a single click (press and release without moving the gadget) runs the target's click action (FR-2.10), if one is defined; the action starts once the system double-click time has passed without a second click. A double-click opens the target's **Edit** window (FR-3.7) and does not run the action. Press and drag moves the gadget and runs nothing. Rows with a click action show a hand cursor. The row tooltip shows the address, the click action (if any) and "Double-click: edit". |
+| FR-1.8 | **Mouse on a target row:** a double-click runs the target's click action (FR-2.10), if one is defined; without an action it does nothing. Press and drag moves the gadget; a single click does nothing else. Targets are edited only in the Settings window (FR-3.4). Rows with a click action show a hand cursor; the row tooltip shows the address and, if defined, "Double-click: <action>". |
 
 ### 3.3 Targets and Checks (FR-2)
-Each target has an address and these settings (edited in the New/Edit window, FR-3.7):
+Each target has an address and these settings (edited in the New/Edit window, FR-3.7, opened from the Settings window):
 
 | ID | Setting | Range | Default | Notes |
 |---|---|---|---|---|
@@ -136,7 +136,7 @@ Check semantics:
 | FR-3.4 | **Edit**, double-clicking a row, or Enter on the selected row opens the Edit window for the selected target; on OK the changes apply immediately and settings are saved. |
 | FR-3.5 | **Delete** (or the Delete key) asks "Delete target "<name>"?" (Yes/No, default No; the address is added when an alias is shown). On Yes the target is removed, the next row is selected and settings are saved. Deleting the last target leaves the gadget visible with the empty-state hint (FR-1.3). |
 | FR-3.6 | **Options** card: **Always on top** checkbox, initialized from the gadget's state, applied immediately and saved, with a description that leaving it off keeps the gadget visible after Win+D; and **Show interval countdown** checkbox (FR-1.7), initialized from the gadget's state, applied immediately and saved. Footer: **About** opens the About window (FR-8); **Close** closes the window (also Esc). |
-| FR-3.7 | **New / Edit target window** (title "New target" / "Edit target", 560 px wide, height sized to content, modal, centered on the Settings window or — when opened from the gadget — on the gadget, or on the screen while the gadget is hosted in the desktop window). Cards: **Target** (Address, Alias (optional), Mode Auto / Ping / URL), **Checking** (Interval (s), Intervals in window, Timeout (ms), and a live **status colors** legend showing the latency limits of each color for the entered timeout) and **Action when clicked (optional)** (monospace field with help on `%s`, `%a`, `%%` and an example). Buttons **OK** (default) and **Cancel** (Esc). New targets start with Mode Auto and the ping defaults; editing starts with the target's values (Mode shows Auto when the stored mode equals the auto-detected one). Only one New/Edit window can be open at a time. |
+| FR-3.7 | **New / Edit target window** (title "New target" / "Edit target", 560 px wide, height sized to content, modal, centered on the Settings window). Cards: **Target** (Address, Alias (optional), Mode Auto / Ping / URL), **Checking** (Interval (s), Intervals in window, Timeout (ms), and a live **status colors** legend showing the latency limits of each color for the entered timeout) and **Action when clicked (optional)** (monospace field with help on `%s`, `%a`, `%%` and an example). Buttons **OK** (default) and **Cancel** (Esc). New targets start with Mode Auto and the ping defaults; editing starts with the target's values (Mode shows Auto when the stored mode equals the auto-detected one). Only one New/Edit window can be open at a time. |
 | FR-3.8 | **Defaults follow the mode:** when the effective mode changes (address typed in Auto mode, or the Mode box), the interval and timeout are set to the new mode's defaults (FR-2.3, FR-2.4a) if they still hold the previous mode's defaults; values the user changed are kept. |
 | FR-3.9 | **Validation:** the address is required; in URL mode it must be an absolute `http://` or `https://` URL; in ping mode it must not be a URL nor contain spaces or `/`. Interval 1–3600, window 2–600 and timeout 50–30000 must be whole numbers in range. Each problem is shown in red under its field (the "address required" message only after something was typed in the Address box, so a new, empty window shows no error), and **OK** is disabled until all fields are valid. |
 
@@ -153,7 +153,7 @@ Check semantics:
 |---|---|
 | FR-5.1 | A tray icon (a green circle drawn at runtime) is shown with tooltip `Connectivity Gadget vX.Y.Z`. `app.ico` (16/32/48 px) is the executable's icon. |
 | FR-5.2 | Context menu: **About** (opens the About window, FR-8), **Settings** (opens the Settings window, or brings it to the front if already open), **Exit** (saves settings, removes the keyboard hook, disposes the tray icon, quits), **Open diagnostics log…** (opens `gadget.log` with the default app, or reports that it does not exist yet). |
-| FR-5.3 | Double-clicking the tray icon opens the Settings window, the same as the **Settings** menu item. If Settings is already open it is brought to the front; a second Settings window is never opened. If a New/Edit window opened from the gadget is open, it is brought to the front instead. |
+| FR-5.3 | Double-clicking the tray icon opens the Settings window, the same as the **Settings** menu item. If Settings is already open it is brought to the front; a second Settings window is never opened. |
 | FR-5.4 | All displayed versions (tray tooltip, About window, log) come from `<Version>` in the csproj (assembly version). |
 
 ### 3.7 Desktop-Gadget Behavior / Win+D (FR-6)
@@ -255,7 +255,7 @@ PingTargetViewModel (runtime only)
 | D21 | Releases built and published by GitHub Actions on merge to `main` when the csproj version has no tag yet; small framework-dependent single-file exe; PR build check | Releases follow the normal PR/merge flow; GitHub compiles on its own Windows machines; a ~1–2 MB download is preferred over a ~70 MB self-contained exe; build errors surface before merge |
 | D22 | Targets are created and changed only in a New/Edit window; the Settings table is read-only | One place with validation and mode-dependent defaults instead of inline cells that applied half-typed values |
 | D23 | Status colors as fractions of each target's timeout (10 / 30 / 70 %) instead of fixed 50 / 100 ms limits | "Slow" depends on the target: 50 ms is fast for a web request but slow for a LAN host |
-| D24 | Click action on single click, edit on double-click; the single click waits for the double-click time and is ignored after a drag | The whole gadget is a drag handle; this keeps dragging, running and editing apart without extra buttons |
+| D24 | Click action on double-click on the gadget; editing only in the Settings window | The whole gadget is a drag handle, so a single click cannot run anything reliably; a double-click is deliberate and cannot be triggered by a drag (1.11.0 ran the action on single click and opened Edit on double-click; changed in 1.11.1 on user feedback) |
 | D25 | Click action started via the Windows shell with the first word as program; no implicit `cmd` | GUI and console programs both work and get their own window; no hidden shell windows; shell features stay available via `cmd /c` |
 | D26 | Lower timeout limit 50 ms; defaults 200 ms (ping) / 600 ms (URL), interval 5 s / 30 s | Requested defaults for fast detection; the timeout covers the name lookup (ping) and connection setup (URL), so slow lookups or first HTTPS connections can need a larger value |
 
@@ -288,7 +288,7 @@ PingTargetViewModel (runtime only)
 13. Tray **About** and the Settings **About** button open the About window showing the csproj version, the build time of the running build, the source commit (link opens that commit) and the repository link (opens the browser); a second click brings the open window to the front.
 14. **New** opens an empty New target window with interval 5, window 10, timeout 200; typing an `https://` address switches interval/timeout to 30 / 600 unless they were changed. OK is disabled for an empty address or out-of-range numbers, with a message under the field. **Edit** / double-click opens the selected target with its values; **Delete** asks for confirmation. The Settings table cannot be edited directly.
 15. With timeout 200 ms, a 15 ms reply is green, 40 ms yellow, 100 ms dark yellow, 180 ms orange; a timeout is red. The New/Edit window's legend shows < 20 / < 60 / < 140 / ≤ 200 ms.
-16. A target with click action `putty -ssh %s` starts PuTTY for its address on a single click on the gadget; dragging the gadget does not start it; double-clicking the row opens the Edit window and does not start it. An action whose program does not exist shows a warning with the expanded command.
+16. A target with click action `putty -ssh %s` starts PuTTY for its address when it is double-clicked on the gadget; a single click or dragging the gadget does not start it, and the gadget never opens the Edit window. Double-clicking a row in the Settings window opens Edit. An action whose program does not exist shows a warning with the expanded command.
 17. Settings from 1.10.0 are loaded unchanged (intervals and timeouts are kept; no click actions).
 
 ---
@@ -300,6 +300,7 @@ PingTargetViewModel (runtime only)
 | 1.9.0 | 2026-12-02 | `v1.9.0` | **First released version.** Covers all functionality specified in this document. Earlier version numbers (up to 1.8.0) were development builds and were not released. |
 | 1.10.0 | 2026-12-02 | `v1.10.0` | About window shows the source revision (Git commit); workflows on current GitHub action versions. |
 | 1.11.0 | 2026-12-03 | `v1.11.0` | New/Edit target window; Settings with New / Edit / Delete and a read-only table; per-target click action; status colors relative to the timeout (green / yellow / dark yellow / orange / red); new defaults (ping 5 s / 200 ms, URL 30 s / 600 ms), minimum timeout 50 ms. |
+| 1.11.1 | 2026-12-03 | `v1.11.1` | Fix: double-clicking a target on the gadget runs its click action (instead of opening Edit); single click no longer runs it. Targets are edited only in Settings. |
 
 ### 8.1 Build and Release Process
 | ID | Requirement |
