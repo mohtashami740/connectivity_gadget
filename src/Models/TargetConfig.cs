@@ -16,26 +16,49 @@ namespace ConnectivityGadget.Models
         /// <summary>"ping" or "url". When empty it is auto-detected from the address.</summary>
         public string Mode { get; set; } = "";
 
-        /// <summary>Seconds between checks for this target (default 1).</summary>
-        public int IntervalSeconds { get; set; } = 1;
+        /// <summary>Seconds between checks for this target. 0 (or missing) means
+        /// the mode default: 5 s ping, 30 s URL.</summary>
+        public int IntervalSeconds { get; set; }
 
         /// <summary>Number of most-recent checks used for the connection percentage (default 10).</summary>
-        public int WindowSize { get; set; } = 10;
+        public int WindowSize { get; set; } = DefaultWindowSize;
 
         /// <summary>Timeout in milliseconds for one check. 0 (or missing in older
-        /// settings files) means the mode default: 1000 ms ping, 5000 ms URL.</summary>
+        /// settings files) means the mode default: 200 ms ping, 600 ms URL.</summary>
         public int TimeoutMs { get; set; }
 
-        public const int MinTimeoutMs = 250;
+        /// <summary>Optional command run when the target is clicked on the
+        /// gadget, e.g. "putty -ssh %s" (%s = address, %a = alias). Empty = none.</summary>
+        public string ClickAction { get; set; } = "";
+
+        public const int MinIntervalSeconds = 1;
+        public const int MaxIntervalSeconds = 3600;
+        public const int DefaultPingIntervalSeconds = 5;
+        public const int DefaultUrlIntervalSeconds = 30;
+
+        public const int MinWindowSize = 2;
+        public const int MaxWindowSize = 600;
+        public const int DefaultWindowSize = 10;
+
+        public const int MinTimeoutMs = 50;
         public const int MaxTimeoutMs = 30000;
-        public const int DefaultPingTimeoutMs = 1000;
-        public const int DefaultUrlTimeoutMs = 5000;
+        public const int DefaultPingTimeoutMs = 200;
+        public const int DefaultUrlTimeoutMs = 600;
+
+        private static bool IsUrlMode(string mode) =>
+            string.Equals(mode, "url", System.StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>Default interval for a mode ("ping" or "url").</summary>
+        public static int DefaultIntervalSeconds(string mode) =>
+            IsUrlMode(mode) ? DefaultUrlIntervalSeconds : DefaultPingIntervalSeconds;
 
         /// <summary>Default timeout for a mode ("ping" or "url").</summary>
         public static int DefaultTimeoutMs(string mode) =>
-            string.Equals(mode, "url", System.StringComparison.OrdinalIgnoreCase)
-                ? DefaultUrlTimeoutMs
-                : DefaultPingTimeoutMs;
+            IsUrlMode(mode) ? DefaultUrlTimeoutMs : DefaultPingTimeoutMs;
+
+        /// <summary>Configured interval, or the mode default when not set.</summary>
+        public int EffectiveIntervalSeconds =>
+            IntervalSeconds > 0 ? IntervalSeconds : DefaultIntervalSeconds(EffectiveMode);
 
         /// <summary>Configured timeout, or the mode default when not set.</summary>
         public int EffectiveTimeoutMs =>
@@ -55,6 +78,9 @@ namespace ConnectivityGadget.Models
                 return IsUrlAddress(Address) ? "url" : "ping";
             }
         }
+
+        /// <summary>Mode used for an address when the mode is "Auto".</summary>
+        public static string DetectMode(string address) => IsUrlAddress(address) ? "url" : "ping";
 
         public static bool IsUrlAddress(string address)
         {

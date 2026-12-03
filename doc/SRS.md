@@ -2,7 +2,7 @@
 
 ## Connectivity Gadget
 
-**Version covered:** 1.10.0 (Git tag `v1.10.0`); first released version: 1.9.0
+**Version covered:** 1.11.0 (Git tag `v1.11.0`); first released version: 1.9.0
 **Platform:** Microsoft Windows 10/11 (x64), .NET 8 (WPF)
 **Repository:** https://github.com/mohtashami740/connectivity_gadget (source in `src/`)
 
@@ -17,13 +17,14 @@ This SRS describes **Connectivity Gadget**, a lightweight Windows desktop gadget
 
 ### 1.2 Product Scope
 - A small gadget window listing monitored targets with live status.
-- A Settings window to add, remove and configure targets and to set options.
+- A Settings window listing the targets (New / Edit / Delete) and the options, and a New/Edit target window.
+- An optional click action per target (a command such as `putty -ssh %s`).
 - A system-tray icon with quick actions.
 - An About window with version, build date/time and repository address.
 - Persistent configuration across runs.
 - A diagnostics log for window-management behavior (Win+D handling).
 
-Out of scope: alert/notification popups, history charts, configurable thresholds/colors, network or multi-user features, non-Windows platforms.
+Out of scope: alert/notification popups, history charts, configurable color thresholds (colors are fixed fractions of each target's timeout), network or multi-user features, non-Windows platforms.
 
 ### 1.3 Definitions & Acronyms
 | Term | Meaning |
@@ -34,7 +35,8 @@ Out of scope: alert/notification popups, history charts, configurable thresholds
 | Window size | Maximum number of most-recent samples kept per target |
 | Connection % | Successful samples ÷ samples currently kept × 100 |
 | Interval | Seconds between the starts of successive checks of a target |
-| Timeout | Milliseconds a single check may take before it counts as a failure |
+| Timeout | Milliseconds a single check may take before it counts as a failure; the status colors are fractions of it |
+| Click action | Optional command line run when a target is clicked on the gadget |
 | Progman / WorkerW / SHELLDLL_DefView | Explorer windows that make up the desktop layer |
 | Topmost | Window style keeping the window above all non-topmost windows |
 
@@ -52,9 +54,9 @@ Standalone WPF application `ConnectivityGadget.exe`, built from `src/Connectivit
 
 ### 2.2 Product Functions
 1. Check one or more targets via ICMP ping or HTTP(S) GET.
-2. Show latency and a color-coded status LED per target.
+2. Show latency and a status LED per target, colored by latency relative to the target's timeout.
 3. Compute and show a rolling connection percentage with a color-coded progress bar.
-4. Per-target alias (display name), mode, interval, window size and timeout.
+4. Per-target alias (display name), mode, interval, window size, timeout and click action, edited in a New/Edit window.
 5. Persist settings in `%APPDATA%\ConnectivityGadget\settings.json`.
 6. Run in the system tray with a context menu (About, Settings, Exit, Open diagnostics log…).
 7. Desktop-gadget behavior: stay visible after Win+D when "Always on top" is off.
@@ -63,6 +65,7 @@ Standalone WPF application `ConnectivityGadget.exe`, built from `src/Connectivit
 10. Write a diagnostics log to `%LOCALAPPDATA%\ConnectivityGadget\logs\gadget.log`.
 11. Allow only a single running instance.
 12. Show an About window with version, build date/time and repository address.
+13. Run a target's click action when it is clicked on the gadget; open the target's Edit window when it is double-clicked.
 
 ### 2.3 User Characteristics
 Technical desktop users who want at-a-glance visibility of network/service health. Single local user; no authentication.
@@ -91,25 +94,27 @@ Technical desktop users who want at-a-glance visibility of network/service healt
 ### 3.2 Gadget Window (FR-1)
 | ID | Requirement |
 |---|---|
-| FR-1.1 | Borderless, transparent-background window (rounded dark panel), width 340 px, height sized to content, not resizable, not shown in the taskbar, draggable with the left mouse button. |
+| FR-1.1 | Borderless, transparent-background window (rounded dark panel), width 340 px, height sized to content, not resizable, not shown in the taskbar, draggable with the left mouse button (press and drag anywhere). |
 | FR-1.2 | Header "Connectivity" with a ⚙ button that opens the Settings window. |
-| FR-1.3 | One row per target: status LED, display name (the target's alias if defined, otherwise its address; tooltip shows the address), latency text, a 50 px progress bar and the connection percentage text. When there are no targets, the gadget stays visible and shows "No targets. Click ⚙ to add an IP, host name or URL." |
-| FR-1.4 | LED color after a successful check: green < 50 ms, yellow < 100 ms, orange ≥ 100 ms. After a failed check: red, latency text `Timeout`. Gray before the first check. |
+| FR-1.3 | One row per target: status LED, display name (the target's alias if defined, otherwise its address), latency text, a 50 px progress bar and the connection percentage text. When there are no targets, the gadget stays visible and shows "No targets. Click ⚙ to add an IP, host name or URL." |
+| FR-1.4 | LED color after a successful check, as a share of the target's timeout: **green** below 10 %, **yellow** 10 % to below 30 %, **dark yellow** 30 % to below 70 %, **orange** from 70 % up to the timeout. A check slower than the timeout is a failure: **red**, latency text `Timeout`. Gray before the first check and after the address or mode was edited. Example for a 200 ms timeout: green < 20 ms, yellow < 60 ms, dark yellow < 140 ms, orange ≤ 200 ms. |
 | FR-1.5 | Connection bar and text color: green = 100 %, yellow ≥ 80 %, red < 80 %. |
 | FR-1.6 | The window carries `WS_EX_TOOLWINDOW` and `WS_EX_NOACTIVATE` (not in Alt+Tab, does not take focus). |
 | FR-1.7 | **Interval countdown** (global option *Show interval countdown*, default off): when enabled, each target row shows a 2 px line under its content. The line is full when a check of that target starts and shrinks linearly to zero at *check start + interval*. Its color is the target's status-dot color (FR-1.4), i.e. the result of the last completed check (gray before the first result); it changes when a new result arrives. If the interval ends while a check is still running, the line stays empty until the next check starts. A faint track shows the full length. The animation is limited to 20 frames per second and does not run while the option is off. |
+| FR-1.8 | **Mouse on a target row:** a single click (press and release without moving the gadget) runs the target's click action (FR-2.10), if one is defined; the action starts once the system double-click time has passed without a second click. A double-click opens the target's **Edit** window (FR-3.7) and does not run the action. Press and drag moves the gadget and runs nothing. Rows with a click action show a hand cursor. The row tooltip shows the address, the click action (if any) and "Double-click: edit". |
 
 ### 3.3 Targets and Checks (FR-2)
-Each target has an address and five settings:
+Each target has an address and these settings (edited in the New/Edit window, FR-3.7):
 
 | ID | Setting | Range | Default | Notes |
 |---|---|---|---|---|
 | FR-2.1 | Address | string | — | Host/IP, or URL starting with `http://` / `https://` |
 | FR-2.1a | Alias | string, trimmed | empty | Optional display name shown on the gadget instead of the address; empty = show the address. Does not affect checks. |
 | FR-2.2 | Mode | Auto / Ping / URL | Auto | Auto = URL if the address starts with `http(s)://`, otherwise Ping |
-| FR-2.3 | Interval (s) | 1–3600 (clamped) | 1 | |
-| FR-2.4 | Window size (samples) | 2–600 (clamped) | 10 | |
-| FR-2.4a | Timeout (ms) | 250–30000 (clamped) | 1000 (ping) / 5000 (URL) | Default chosen from the mode when the target is added |
+| FR-2.3 | Interval (s) | 1–3600 | 5 (ping) / 30 (URL) | Seconds between check starts |
+| FR-2.4 | Intervals in window (samples) | 2–600 | 10 | Number of recent checks used for the connection % |
+| FR-2.4a | Timeout (ms) | 50–30000 | 200 (ping) / 600 (URL) | Also the reference for the status colors (FR-1.4) |
+| FR-2.4b | Click action | command line, trimmed | empty | Optional; see FR-2.10 |
 
 Check semantics:
 
@@ -119,32 +124,36 @@ Check semantics:
 | FR-2.6 | **URL mode:** HTTP GET (`ResponseHeadersRead`, redirects followed, no cookies, User-Agent `ConnectivityGadget/X.Y.Z`) cancelled after the target's timeout. Success = a response with status code < 500; latency = time to response headers. Timeouts, DNS/connection/TLS errors count as failures. |
 | FR-2.7 | **Scheduling:** a scheduler loop ticks every 250 ms and starts a check for every target that is not already being checked and whose next-check time has passed. The next-check time is set to *start of check + interval* before the check runs. At most one check per target runs at a time; if a check takes longer than the interval, the next one starts right after it finishes. Changing a target's interval applies to the current cycle immediately: the next check becomes due one new interval after the current cycle started (at once if that time has passed), which is also where the countdown line (FR-1.7) ends. |
 | FR-2.8 | **Connection %:** after each check the result is appended to the target's sample window, the oldest samples beyond the window size are dropped, and the percentage = successful ÷ kept samples × 100 (integer). |
-| FR-2.9 | Sample history belongs to each target instance: removing and re-adding an address, or listing the same address twice, never shares or inherits history. Changing a target's mode clears its history; a result of a check started under the previous mode is discarded. |
+| FR-2.9 | Sample history belongs to each target instance: deleting and re-adding an address, or listing the same address twice, never shares or inherits history. Changing a target's address or mode clears its history and displayed status and checks it right away; a result of a check started under the previous address or mode is discarded. Changing interval, window size or timeout keeps the history. |
+| FR-2.10 | **Click action:** the command line is expanded — `%s` → the address, `%a` → the alias (the address if no alias is set), `%%` → `%`; any other `%` is kept. The first word (or a leading `"quoted"` part) is the program, the rest is passed to it as arguments. It is started through the Windows shell (`UseShellExecute`), so programs found via `PATH` / App Paths, documents and URLs work, and console programs get their own window. Shell features need `cmd /c …`. If it cannot be started, a warning shows the expanded command and the error; the attempt is logged in `gadget.log`. |
 
 ### 3.4 Settings Window (FR-3)
 | ID | Requirement |
 |---|---|
-| FR-3.1 | Title "Settings", 900×720, minimum 880×620, centered on the gadget, opened modally. Light gray background with a page title and subtitle, and three white rounded "card" sections: **Monitored targets**, **Add target**, **Options**; a footer with **About** (left) and **Close** (right). Text boxes are rounded with an accent border on focus; buttons are rounded (primary blue for *Add target*, white secondary for *Close*, red-text for *Remove selected*). Focus starts in the Address box. |
-| FR-3.2 | **Monitored targets** card: title with a target-count badge, a column header row (Address, Alias, Latency, Interval (s), Window, Timeout (ms), Connection) aligned with fixed-width columns in the rows, and one row per target (data template, never raw class names): LED, address with a mode badge, editable **alias**, latency, editable **interval**, **window** and **timeout**, and a slim progress bar with the connection %. Interval and window apply while typing; alias and timeout apply when their field loses focus or when the Settings window closes. Rows highlight on hover; the selected row has a tinted background and a blue left accent; focusing a field in a row selects that row. The list never scrolls horizontally; long addresses are trimmed with an ellipsis (full address in the tooltip). With no targets, the card shows "No targets yet. Add an IP address, host name or URL below." |
-| FR-3.3 | **Add target** card: labeled fields Address, Alias (optional) and Mode (Auto / Ping / URL) and an **Add target** button (default button; Enter in the Address or Alias box also adds). Empty input is ignored. A help text below explains ping vs URL detection and that the alias is display-only. |
-| FR-3.4 | **Remove selected** (in the targets card header, disabled while no row is selected) removes the selected target and selects the next row. Footer: **About** (left) opens the About window (FR-8); **Close** (right) closes the window (also Esc). |
-| FR-3.5 | **Options** card: **Always on top** checkbox, initialized from the gadget's state, applied immediately and saved, with a description that leaving it off keeps the gadget visible after Win+D; and **Show interval countdown** checkbox (FR-1.7), initialized from the gadget's state, applied immediately and saved, with a description of the line. |
-| FR-3.6 | Removing a target saves settings immediately. Removing the last target leaves the gadget visible with the empty-state hint (FR-1.3). |
+| FR-3.1 | Title "Settings", 940×640, minimum 900×520, centered on the gadget, opened modally. Light gray background with a page title and subtitle, and two white rounded "card" sections: **Monitored targets** and **Options**; a footer with **About** (left) and **Close** (right). The look (palette, cards, rounded fields and buttons) is shared with the New/Edit window via `Styles/DialogStyles.xaml`. |
+| FR-3.2 | **Monitored targets** card: title with a target-count badge and the buttons **New** (primary), **Edit** and **Delete** (red text); Edit and Delete are disabled while no row is selected. A column header row (Address, Alias, Latency, Connection, Interval, Window, Timeout, Click action) is aligned with fixed-width columns in the rows. The table is **read-only**; each row shows LED, address with a mode badge, alias, latency, slim connection bar with %, interval (`N s`), window, timeout (`N ms`) and the click action (monospace). Long texts are trimmed with an ellipsis (full text in the tooltip). Rows highlight on hover; the selected row has a tinted background and a blue left accent. The first row is selected when the window opens. With no targets, the card shows "No targets yet. Click New to add an IP address, host name or URL." A hint below the table explains double-click editing. |
+| FR-3.3 | **New** opens the New target window (FR-3.7); on OK the target is appended, selected and settings are saved. |
+| FR-3.4 | **Edit**, double-clicking a row, or Enter on the selected row opens the Edit window for the selected target; on OK the changes apply immediately and settings are saved. |
+| FR-3.5 | **Delete** (or the Delete key) asks "Delete target "<name>"?" (Yes/No, default No; the address is added when an alias is shown). On Yes the target is removed, the next row is selected and settings are saved. Deleting the last target leaves the gadget visible with the empty-state hint (FR-1.3). |
+| FR-3.6 | **Options** card: **Always on top** checkbox, initialized from the gadget's state, applied immediately and saved, with a description that leaving it off keeps the gadget visible after Win+D; and **Show interval countdown** checkbox (FR-1.7), initialized from the gadget's state, applied immediately and saved. Footer: **About** opens the About window (FR-8); **Close** closes the window (also Esc). |
+| FR-3.7 | **New / Edit target window** (title "New target" / "Edit target", 560 px wide, height sized to content, modal, centered on the Settings window or — when opened from the gadget — on the gadget, or on the screen while the gadget is hosted in the desktop window). Cards: **Target** (Address, Alias (optional), Mode Auto / Ping / URL), **Checking** (Interval (s), Intervals in window, Timeout (ms), and a live **status colors** legend showing the latency limits of each color for the entered timeout) and **Action when clicked (optional)** (monospace field with help on `%s`, `%a`, `%%` and an example). Buttons **OK** (default) and **Cancel** (Esc). New targets start with Mode Auto and the ping defaults; editing starts with the target's values (Mode shows Auto when the stored mode equals the auto-detected one). Only one New/Edit window can be open at a time. |
+| FR-3.8 | **Defaults follow the mode:** when the effective mode changes (address typed in Auto mode, or the Mode box), the interval and timeout are set to the new mode's defaults (FR-2.3, FR-2.4a) if they still hold the previous mode's defaults; values the user changed are kept. |
+| FR-3.9 | **Validation:** the address is required; in URL mode it must be an absolute `http://` or `https://` URL; in ping mode it must not be a URL nor contain spaces or `/`. Interval 1–3600, window 2–600 and timeout 50–30000 must be whole numbers in range. Each problem is shown in red under its field (the "address required" message only after something was typed in the Address box, so a new, empty window shows no error), and **OK** is disabled until all fields are valid. |
 
 ### 3.5 Persistence (FR-4)
 | ID | Requirement |
 |---|---|
-| FR-4.1 | `%APPDATA%\ConnectivityGadget\settings.json` (System.Text.Json, indented) stores `WindowLeft`, `WindowTop`, `WindowWidth`, `Topmost`, `ShowIntervalCountdown` (default false; missing in older files = false) and `TargetList` (each: `Address`, `Alias`, `Mode`, `IntervalSeconds`, `WindowSize`, `TimeoutMs`). A missing or 0 `TimeoutMs` (older files) means the mode default. |
-| FR-4.2 | On load: if `TargetList` is present it is used as is, **including an empty list** (no targets). If it is absent, a legacy plain-string `Targets` list is migrated. If neither exists, defaults `8.8.8.8` and `1.1.1.1` are used. The legacy list is never written back. |
+| FR-4.1 | `%APPDATA%\ConnectivityGadget\settings.json` (System.Text.Json, indented) stores `WindowLeft`, `WindowTop`, `WindowWidth`, `Topmost`, `ShowIntervalCountdown` (default false; missing in older files = false) and `TargetList` (each: `Address`, `Alias`, `Mode`, `IntervalSeconds`, `WindowSize`, `TimeoutMs`, `ClickAction`). A missing or 0 `IntervalSeconds` / `TimeoutMs` means the mode default; a missing `ClickAction` means none. Saved values of existing targets are kept on upgrade (the new defaults apply to new targets and to the default targets of a fresh install). |
+| FR-4.2 | On load: if `TargetList` is present it is used as is, **including an empty list** (no targets). If it is absent, a legacy plain-string `Targets` list is migrated. If neither exists, defaults `8.8.8.8` and `1.1.1.1` (ping, mode defaults) are used. The legacy list is never written back. |
 | FR-4.3 | A missing or corrupt file falls back to defaults without crashing. |
-| FR-4.4 | Settings are saved when the Settings window closes, when Always on top or Show interval countdown changes, when a target is removed, on tray Exit, and when the gadget window closes. |
+| FR-4.4 | Settings are saved when a target is added (New → OK), edited (Edit → OK) or deleted, when Always on top or Show interval countdown changes, when the Settings window closes, on tray Exit, and when the gadget window closes. |
 
 ### 3.6 System Tray (FR-5)
 | ID | Requirement |
 |---|---|
 | FR-5.1 | A tray icon (a green circle drawn at runtime) is shown with tooltip `Connectivity Gadget vX.Y.Z`. `app.ico` (16/32/48 px) is the executable's icon. |
 | FR-5.2 | Context menu: **About** (opens the About window, FR-8), **Settings** (opens the Settings window, or brings it to the front if already open), **Exit** (saves settings, removes the keyboard hook, disposes the tray icon, quits), **Open diagnostics log…** (opens `gadget.log` with the default app, or reports that it does not exist yet). |
-| FR-5.3 | Double-clicking the tray icon opens the Settings window, the same as the **Settings** menu item. If Settings is already open it is brought to the front; a second Settings window is never opened. |
+| FR-5.3 | Double-clicking the tray icon opens the Settings window, the same as the **Settings** menu item. If Settings is already open it is brought to the front; a second Settings window is never opened. If a New/Edit window opened from the gadget is open, it is brought to the front instead. |
 | FR-5.4 | All displayed versions (tray tooltip, About window, log) come from `<Version>` in the csproj (assembly version). |
 
 ### 3.7 Desktop-Gadget Behavior / Win+D (FR-6)
@@ -200,18 +209,20 @@ TargetConfig
  ├─ Address : string                 (host/IP or full URL)
  ├─ Alias : string                   (optional display name; "" = show address)
  ├─ Mode : string                    ("ping", "url"; empty = auto-detect)
- ├─ IntervalSeconds : int            (default 1)
+ ├─ IntervalSeconds : int            (0 = mode default: ping 5, url 30)
  ├─ WindowSize : int                 (default 10)
- └─ TimeoutMs : int                  (0 = mode default: ping 1000, url 5000)
+ ├─ TimeoutMs : int                  (0 = mode default: ping 200, url 600)
+ └─ ClickAction : string             (optional command; "" = none)
 
 PingTargetViewModel (runtime only)
- ├─ Host, Alias, DisplayName (alias or host)
- ├─ Mode, IntervalSeconds (1–3600), WindowSize (2–600), TimeoutMs (250–30000)
+ ├─ Host, Alias, DisplayName (alias or host), ClickAction, ToolTipText
+ ├─ Mode, IntervalSeconds (1–3600), WindowSize (2–600), TimeoutMs (50–30000)
  ├─ StatusColor, GlowEffect, LatencyText
  ├─ ConnectionPercent, ConnectionText, LossColor (bar/text color)
  ├─ NextCheckUtc : DateTime          (scheduler)
  ├─ CycleStartUtc : DateTime         (last check start; countdown line)
  ├─ IsChecking : bool                (one check at a time)
+ ├─ Generation : int                 (bumped on address/mode change; stale results dropped)
  └─ Samples : Queue<bool>            (rolling window, per instance)
 ```
 
@@ -237,11 +248,16 @@ PingTargetViewModel (runtime only)
 | D14 | Empty gadget stays visible with a hint instead of hiding | A hidden gadget looked like the app had disappeared and newly added targets stayed invisible |
 | D15 | Per-target timeout, applied via a per-request cancellation token (HttpClient itself never times out) | Different targets need different disconnect detection |
 | D16 | Optional per-target alias used only for display; the address stays the check target and is shown as a tooltip | Friendly names for long URLs/IPs without losing the real address |
-| D17 | Settings window restyled with cards, column headers and custom control templates, defined locally in `SettingsWindow.xaml` | A cleaner, more readable Settings window without affecting the gadget's own styles |
+| D17 | Settings window restyled with cards, column headers and custom control templates; since 1.11.0 the styles live in `Styles/DialogStyles.xaml`, shared with the New/Edit window | A cleaner, consistent look for all dialogs without affecting the gadget's own styles |
 | D18 | Interval countdown as a thin line under each row (not a second bar), colored like the status dot, restarted at check start, animated with a frame-rate-limited WPF animation, off by default | Shows check rate and last state without crowding the row; the transparent gadget window is redrawn on the CPU, so continuous animation must be cheap and optional |
 | D19 | Ping checks resolve the host name themselves with the target's timeout as deadline and ping the resolved address with the remaining time | `Ping.SendPingAsync(hostName)` does not include name resolution in its timeout; a non-existent name on a domain network stalled a 1 s target for 3–4 s at intervals (most likely whenever Windows' cached "name not found" answer expired) |
 | D20 | About window replaces the disabled "Version" tray item; build time and repository URL are embedded as assembly metadata from the csproj | .NET does not record the compile time; one source of truth for version, build time and repository address |
 | D21 | Releases built and published by GitHub Actions on merge to `main` when the csproj version has no tag yet; small framework-dependent single-file exe; PR build check | Releases follow the normal PR/merge flow; GitHub compiles on its own Windows machines; a ~1–2 MB download is preferred over a ~70 MB self-contained exe; build errors surface before merge |
+| D22 | Targets are created and changed only in a New/Edit window; the Settings table is read-only | One place with validation and mode-dependent defaults instead of inline cells that applied half-typed values |
+| D23 | Status colors as fractions of each target's timeout (10 / 30 / 70 %) instead of fixed 50 / 100 ms limits | "Slow" depends on the target: 50 ms is fast for a web request but slow for a LAN host |
+| D24 | Click action on single click, edit on double-click; the single click waits for the double-click time and is ignored after a drag | The whole gadget is a drag handle; this keeps dragging, running and editing apart without extra buttons |
+| D25 | Click action started via the Windows shell with the first word as program; no implicit `cmd` | GUI and console programs both work and get their own window; no hidden shell windows; shell features stay available via `cmd /c` |
+| D26 | Lower timeout limit 50 ms; defaults 200 ms (ping) / 600 ms (URL), interval 5 s / 30 s | Requested defaults for fast detection; the timeout covers the name lookup (ping) and connection setup (URL), so slow lookups or first HTTPS connections can need a larger value |
 
 ---
 
@@ -251,6 +267,7 @@ PingTargetViewModel (runtime only)
 |---|---|
 | Win+D relies on undocumented Explorer behavior | Hosting and the fallback (FR-6) depend on Explorer's window structure and foreground behavior, which differ between Windows builds; behavior must be confirmed per build using `gadget.log`. Confirmed on Windows 11 build 26300 (fallback mode): the gadget stays visible after Win+D and drops behind application windows when they are restored. |
 | Desktop click raises the gadget (fallback mode) | Clicking the empty desktop makes it the foreground window, so the gadget is raised above the desktop until another window becomes active — the same as after Win+D. |
+| Tight default timeouts | With the 200 ms (ping) / 600 ms (URL) defaults, a slow name lookup or the first HTTPS connection to a distant server can count as a failure; raise the target's timeout if a reachable target shows red. |
 | Explorer restart while hosted | If Explorer is restarted while the gadget is hosted inside its WorkerW, Windows may destroy the gadget window together with its host; the app must then be restarted. |
 
 ---
@@ -261,14 +278,18 @@ PingTargetViewModel (runtime only)
 3. Starting a second instance shows the "already running" message and exits without error; the first instance keeps running.
 4. Adding an IP (ping) and a URL both show live latency, % and colored bars.
 5. With an unreachable URL (interval 1 s), the target's percentage drops by one sample per completed check (no burst of failures). Changing the target's timeout changes how long each failed check takes.
-6. Changing interval/window on target A does not affect target B; removing and re-adding an address starts from an empty history.
+6. Changing interval/window on target A does not affect target B; deleting and re-adding an address starts from an empty history.
 7. Removing all targets leaves the gadget visible with the empty-state hint; after Exit and restart, no targets are loaded (defaults are not restored).
-8. Exit quits cleanly and saves settings; restart restores position, Always on top, Show interval countdown and targets including aliases and timeouts (legacy `Targets` lists are migrated).
+8. Exit quits cleanly and saves settings; restart restores position, Always on top, Show interval countdown and targets including aliases, timeouts and click actions (legacy `Targets` lists are migrated).
 9. With Always on top off, after Win+D the gadget is visible, and `gadget.log` shows either successful WorkerW hosting or the fallback raise/self-restore messages. Activating another window afterwards puts the gadget back behind it.
 10. Dragging the gadget while it is not hosted causes no UI stalls, and `gadget.log` contains no repeated once-per-second hosting messages.
 11. With *Show interval countdown* on, each row's line refills at every check and empties over the target's interval, in the status-dot color; turning it off hides the lines; the setting survives a restart. It is off on first run.
 12. A non-existent host name with interval 1 s and timeout 1000 ms fails at a steady once-per-second rhythm, with no multi-second pauses.
 13. Tray **About** and the Settings **About** button open the About window showing the csproj version, the build time of the running build, the source commit (link opens that commit) and the repository link (opens the browser); a second click brings the open window to the front.
+14. **New** opens an empty New target window with interval 5, window 10, timeout 200; typing an `https://` address switches interval/timeout to 30 / 600 unless they were changed. OK is disabled for an empty address or out-of-range numbers, with a message under the field. **Edit** / double-click opens the selected target with its values; **Delete** asks for confirmation. The Settings table cannot be edited directly.
+15. With timeout 200 ms, a 15 ms reply is green, 40 ms yellow, 100 ms dark yellow, 180 ms orange; a timeout is red. The New/Edit window's legend shows < 20 / < 60 / < 140 / ≤ 200 ms.
+16. A target with click action `putty -ssh %s` starts PuTTY for its address on a single click on the gadget; dragging the gadget does not start it; double-clicking the row opens the Edit window and does not start it. An action whose program does not exist shows a warning with the expanded command.
+17. Settings from 1.10.0 are loaded unchanged (intervals and timeouts are kept; no click actions).
 
 ---
 
@@ -278,6 +299,7 @@ PingTargetViewModel (runtime only)
 |---|---|---|---|
 | 1.9.0 | 2026-12-02 | `v1.9.0` | **First released version.** Covers all functionality specified in this document. Earlier version numbers (up to 1.8.0) were development builds and were not released. |
 | 1.10.0 | 2026-12-02 | `v1.10.0` | About window shows the source revision (Git commit); workflows on current GitHub action versions. |
+| 1.11.0 | 2026-12-03 | `v1.11.0` | New/Edit target window; Settings with New / Edit / Delete and a read-only table; per-target click action; status colors relative to the timeout (green / yellow / dark yellow / orange / red); new defaults (ping 5 s / 200 ms, URL 30 s / 600 ms), minimum timeout 50 ms. |
 
 ### 8.1 Build and Release Process
 | ID | Requirement |

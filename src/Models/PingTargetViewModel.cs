@@ -12,8 +12,9 @@ namespace ConnectivityGadget.Models
         private string _host = "";
         private string _alias = "";
         private string _mode = "ping";
-        private int _intervalSeconds = 1;
-        private int _windowSize = 10;
+        private string _clickAction = "";
+        private int _intervalSeconds = TargetConfig.DefaultPingIntervalSeconds;
+        private int _windowSize = TargetConfig.DefaultWindowSize;
         private int _timeoutMs = TargetConfig.DefaultPingTimeoutMs;
         private DateTime _nextCheckUtc = DateTime.MinValue;
         private DateTime _cycleStartUtc = DateTime.MinValue;
@@ -27,7 +28,8 @@ namespace ConnectivityGadget.Models
         public PingTargetViewModel(string host)
         {
             Host = host;
-            Mode = TargetConfig.IsUrlAddress(host) ? "url" : "ping";
+            Mode = TargetConfig.DetectMode(host);
+            _intervalSeconds = TargetConfig.DefaultIntervalSeconds(Mode);
             _timeoutMs = TargetConfig.DefaultTimeoutMs(Mode);
         }
 
@@ -41,7 +43,13 @@ namespace ConnectivityGadget.Models
         public string Host
         {
             get => _host;
-            set { _host = value; OnPropertyChanged(nameof(Host)); OnPropertyChanged(nameof(DisplayName)); }
+            set
+            {
+                _host = value?.Trim() ?? "";
+                OnPropertyChanged(nameof(Host));
+                OnPropertyChanged(nameof(DisplayName));
+                OnPropertyChanged(nameof(ToolTipText));
+            }
         }
 
         /// <summary>Optional user-defined name for this target (trimmed).</summary>
@@ -55,6 +63,28 @@ namespace ConnectivityGadget.Models
                 OnPropertyChanged(nameof(DisplayName));
             }
         }
+
+        /// <summary>Optional command run when the target is clicked on the
+        /// gadget (%s = address, %a = alias). Empty = no action.</summary>
+        public string ClickAction
+        {
+            get => _clickAction;
+            set
+            {
+                _clickAction = value?.Trim() ?? "";
+                OnPropertyChanged(nameof(ClickAction));
+                OnPropertyChanged(nameof(HasClickAction));
+                OnPropertyChanged(nameof(ToolTipText));
+            }
+        }
+
+        public bool HasClickAction => _clickAction.Length > 0;
+
+        /// <summary>Tooltip of the target's row on the gadget.</summary>
+        public string ToolTipText =>
+            _host + "\n" +
+            (HasClickAction ? "Click: " + _clickAction + "\n" : "") +
+            "Double-click: edit";
 
         /// <summary>Text shown on the gadget: the alias if defined, else the address.</summary>
         public string DisplayName => string.IsNullOrEmpty(_alias) ? _host : _alias;
@@ -71,6 +101,7 @@ namespace ConnectivityGadget.Models
                 // Samples collected with a different check method are not
                 // comparable, so start a fresh rolling window.
                 Samples.Clear();
+                Generation++;
                 OnPropertyChanged(nameof(Mode));
                 OnPropertyChanged(nameof(IsUrlMode));
             }
@@ -80,6 +111,27 @@ namespace ConnectivityGadget.Models
         /// target instance. Kept per instance so removed/re-added or duplicate
         /// addresses never share or inherit history.</summary>
         internal Queue<bool> Samples { get; } = new();
+
+        /// <summary>Incremented whenever the address or mode changes. A check
+        /// started under an older generation discards its result.</summary>
+        internal int Generation { get; private set; }
+
+        /// <summary>
+        /// Forgets all results (after the address or mode was edited): clears
+        /// the rolling window and the displayed status, and makes the target
+        /// due for an immediate check. A check still running for the old
+        /// definition discards its result.
+        /// </summary>
+        public void ResetHistory()
+        {
+            Generation++;
+            Samples.Clear();
+            StatusColor = Brushes.Gray;
+            GlowEffect.Color = Colors.Gray;
+            LatencyText = "-- ms";
+            UpdateConnection(0);
+            _nextCheckUtc = DateTime.MinValue;
+        }
 
         /// <summary>True while a check for this target is in flight; the
         /// scheduler never starts a second concurrent check.</summary>
@@ -93,7 +145,7 @@ namespace ConnectivityGadget.Models
             get => _intervalSeconds;
             set
             {
-                int clamped = Math.Max(1, Math.Min(3600, value));
+                int clamped = Math.Max(TargetConfig.MinIntervalSeconds, Math.Min(TargetConfig.MaxIntervalSeconds, value));
                 _intervalSeconds = clamped;
                 // A changed interval applies to the current cycle right away:
                 // the next check is due one (new) interval after the current
@@ -111,14 +163,15 @@ namespace ConnectivityGadget.Models
             get => _windowSize;
             set
             {
-                int clamped = Math.Max(2, Math.Min(600, value));
+                int clamped = Math.Max(TargetConfig.MinWindowSize, Math.Min(TargetConfig.MaxWindowSize, value));
                 _windowSize = clamped;
                 OnPropertyChanged(nameof(WindowSize));
             }
         }
 
         /// <summary>Timeout in milliseconds for one check of this target
-        /// (250-30000). A check that takes longer counts as a failure.</summary>
+        /// (50-30000). A check that takes longer counts as a failure; the
+        /// status colors are relative to it.</summary>
         public int TimeoutMs
         {
             get => _timeoutMs;
@@ -208,25 +261,40 @@ namespace ConnectivityGadget.Models
             }
         }
 
+        /// <summary>"Dark yellow" status color (between yellow and orange).</summary>
+        public static readonly SolidColorBrush DarkYellowBrush = CreateFrozen(Color.FromRgb(0xC8, 0xA0, 0x00));
+
+        /// <summary>Orange status color, a clearly redder orange than dark yellow.</summary>
+        public static readonly SolidColorBrush OrangeBrush = CreateFrozen(Color.FromRgb(0xFF, 0x7A, 0x00));
+
+        private static SolidColorBrush CreateFrozen(Color color)
+        {
+            var brush = new SolidColorBrush(color);
+            brush.Freeze();
+            return brush;
+        }
+
+        /// <summary>
+        /// Status color of a successful check, relative to the timeout:
+        /// below 10 % green, 10-30 % yellow, 30-70 % dark yellow, from 70 %
+        /// up to the timeout orange. (Slower than the timeout = failure = red.)
+        /// </summary>
+        public static SolidColorBrush ColorForLatency(long latencyMs, int timeoutMs)
+        {
+            double percent = timeoutMs > 0 ? latencyMs * 100.0 / timeoutMs : 0;
+            if (percent < 10) return Brushes.LimeGreen;
+            if (percent < 30) return Brushes.Yellow;
+            if (percent < 70) return DarkYellowBrush;
+            return OrangeBrush;
+        }
+
         private void ApplySuccess(int latency)
         {
             LatencyText = $"{latency} ms";
 
-            if (latency < 50)
-            {
-                StatusColor = Brushes.LimeGreen;
-                GlowEffect.Color = Colors.LimeGreen;
-            }
-            else if (latency < 100)
-            {
-                StatusColor = Brushes.Yellow;
-                GlowEffect.Color = Colors.Yellow;
-            }
-            else
-            {
-                StatusColor = Brushes.Orange;
-                GlowEffect.Color = Colors.Orange;
-            }
+            var brush = ColorForLatency(latency, _timeoutMs);
+            StatusColor = brush;
+            GlowEffect.Color = brush.Color;
             GlowEffect.BlurRadius = 10;
             GlowEffect.ShadowDepth = 0;
         }

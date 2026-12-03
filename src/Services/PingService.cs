@@ -52,14 +52,16 @@ namespace ConnectivityGadget.Services
             try
             {
                 string mode = target.Mode;
+                string host = target.Host;
                 int timeoutMs = target.TimeoutMs;
+                int generation = target.Generation;
                 bool success = mode == "url"
-                    ? await CheckUrlAsync(target, timeoutMs)
-                    : await CheckPingAsync(target, timeoutMs);
+                    ? await CheckUrlAsync(target, host, timeoutMs, generation)
+                    : await CheckPingAsync(target, host, timeoutMs, generation);
 
-                // Mode changed while the check was running: the result belongs
-                // to the old mode, so discard it.
-                if (target.Mode != mode) return;
+                // Address or mode changed while the check was running: the
+                // result belongs to the old definition, so discard it.
+                if (target.Generation != generation) return;
 
                 var queue = target.Samples;
                 queue.Enqueue(success);
@@ -87,13 +89,13 @@ namespace ConnectivityGadget.Services
         /// target far beyond its timeout. So the name is resolved here with
         /// its own deadline, and the ping gets whatever time is left.
         /// </summary>
-        private static async Task<bool> CheckPingAsync(PingTargetViewModel target, int timeoutMs)
+        private static async Task<bool> CheckPingAsync(PingTargetViewModel target, string host, int timeoutMs, int generation)
         {
             PingReply? reply = null;
             try
             {
                 var clock = Stopwatch.StartNew();
-                IPAddress? address = await ResolveAsync(target.Host, timeoutMs);
+                IPAddress? address = await ResolveAsync(host, timeoutMs);
                 int remainingMs = timeoutMs - (int)clock.ElapsedMilliseconds;
                 if (address != null && remainingMs > 0)
                 {
@@ -106,7 +108,8 @@ namespace ConnectivityGadget.Services
                 reply = null; // lookup failure/timeout or ping error
             }
 
-            target.UpdateStatus(reply);
+            if (target.Generation == generation)
+                target.UpdateStatus(reply);
             return reply != null && reply.Status == IPStatus.Success;
         }
 
@@ -133,7 +136,7 @@ namespace ConnectivityGadget.Services
                    ?? addresses.FirstOrDefault();
         }
 
-        private static async Task<bool> CheckUrlAsync(PingTargetViewModel target, int timeoutMs)
+        private static async Task<bool> CheckUrlAsync(PingTargetViewModel target, string host, int timeoutMs, int generation)
         {
             int statusCode = 0;
             long elapsedMs = 0;
@@ -144,7 +147,7 @@ namespace ConnectivityGadget.Services
                 using var cts = new CancellationTokenSource(timeoutMs);
                 var sw = System.Diagnostics.Stopwatch.StartNew();
                 using var response = await Http.GetAsync(
-                    target.Host, HttpCompletionOption.ResponseHeadersRead, cts.Token);
+                    host, HttpCompletionOption.ResponseHeadersRead, cts.Token);
                 sw.Stop();
                 gotResponse = true;
                 statusCode = (int)response.StatusCode;
@@ -163,7 +166,8 @@ namespace ConnectivityGadget.Services
                 // any other transport error counts as unreachable
             }
 
-            target.UpdateFromHttpResponse(gotResponse, statusCode, elapsedMs);
+            if (target.Generation == generation)
+                target.UpdateFromHttpResponse(gotResponse, statusCode, elapsedMs);
             return gotResponse && statusCode > 0 && statusCode < 500;
         }
     }

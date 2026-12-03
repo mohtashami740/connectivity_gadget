@@ -1,0 +1,176 @@
+<Window x:Class="ConnectivityGadget.TargetEditWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="New target" Width="560"
+        SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="#F4F5F7" Foreground="#1F2937"
+        FontFamily="Segoe UI" FontSize="12"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Styles/DialogStyles.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+
+            <!-- Inline validation message under a field (hidden when empty) -->
+            <Style x:Key="ErrorText" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="11"/>
+                <Setter Property="Foreground" Value="{StaticResource DangerBrush}"/>
+                <Setter Property="TextWrapping" Value="Wrap"/>
+                <Setter Property="Margin" Value="0,4,0,0"/>
+                <Style.Triggers>
+                    <Trigger Property="Text" Value="">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+
+            <!-- Colored dot + text of the latency color legend -->
+            <Style x:Key="LegendDot" TargetType="Ellipse">
+                <Setter Property="Width" Value="9"/>
+                <Setter Property="Height" Value="9"/>
+                <Setter Property="Margin" Value="0,0,5,0"/>
+                <Setter Property="VerticalAlignment" Value="Center"/>
+            </Style>
+            <Style x:Key="LegendText" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="11"/>
+                <Setter Property="Foreground" Value="#4B5563"/>
+                <Setter Property="Margin" Value="0,0,14,0"/>
+                <Setter Property="VerticalAlignment" Value="Center"/>
+            </Style>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <StackPanel Margin="20">
+        <TextBlock x:Name="HeaderText" Text="New target" FontSize="20" FontWeight="SemiBold"
+                   Foreground="#111827" Margin="2,0,0,2"/>
+        <TextBlock Style="{StaticResource Caption}" Margin="2,0,0,14" FontSize="12"
+                   Text="An IP address or host name is checked with ping; an http:// or https:// URL with an HTTP GET."/>
+
+        <!-- ===== Target ===== -->
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <TextBlock Text="Target" Style="{StaticResource SectionTitle}" Margin="0,0,0,10"/>
+
+                <TextBlock Text="Address" Style="{StaticResource FieldLabel}"/>
+                <TextBox x:Name="AddressInput" Style="{StaticResource Field}"
+                         TextChanged="Input_Changed"
+                         ToolTip="IP address or host name (ping), or a full URL starting with http:// or https:// (HTTP GET)"/>
+                <TextBlock x:Name="AddressError" Style="{StaticResource ErrorText}"/>
+
+                <Grid Margin="0,12,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="12"/>
+                        <ColumnDefinition Width="130"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="Alias (optional)" Style="{StaticResource FieldLabel}"/>
+                        <TextBox x:Name="AliasInput" Style="{StaticResource Field}"
+                                 ToolTip="Name shown on the gadget instead of the address. Leave empty to show the address."/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Mode" Style="{StaticResource FieldLabel}"/>
+                        <ComboBox x:Name="ModeCombo" Height="32" VerticalContentAlignment="Center"
+                                  Padding="8,0" SelectedIndex="0" SelectionChanged="Input_Changed"
+                                  ToolTip="Auto: http:// and https:// addresses use an HTTP GET, everything else uses ping">
+                            <ComboBoxItem Content="Auto"/>
+                            <ComboBoxItem Content="Ping"/>
+                            <ComboBoxItem Content="URL"/>
+                        </ComboBox>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- ===== Checking ===== -->
+        <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+            <StackPanel>
+                <TextBlock Text="Checking" Style="{StaticResource SectionTitle}" Margin="0,0,0,10"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="12"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="12"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="Interval (s)" Style="{StaticResource FieldLabel}"/>
+                        <TextBox x:Name="IntervalInput" Style="{StaticResource Field}"
+                                 TextChanged="Input_Changed"
+                                 ToolTip="Seconds between two checks (1-3600). Default: 5 for ping, 30 for URLs."/>
+                        <TextBlock x:Name="IntervalError" Style="{StaticResource ErrorText}"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Intervals in window" Style="{StaticResource FieldLabel}"/>
+                        <TextBox x:Name="WindowInput" Style="{StaticResource Field}"
+                                 TextChanged="Input_Changed"
+                                 ToolTip="Number of most recent checks used for the connection % (2-600). Default: 10."/>
+                        <TextBlock x:Name="WindowError" Style="{StaticResource ErrorText}"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="4">
+                        <TextBlock Text="Timeout (ms)" Style="{StaticResource FieldLabel}"/>
+                        <TextBox x:Name="TimeoutInput" Style="{StaticResource Field}"
+                                 TextChanged="Input_Changed"
+                                 ToolTip="Maximum time for one check (50-30000 ms); slower replies count as failures. Default: 200 for ping, 600 for URLs."/>
+                        <TextBlock x:Name="TimeoutError" Style="{StaticResource ErrorText}"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Live legend: status colors for the entered timeout -->
+                <TextBlock Text="Status colors" Style="{StaticResource FieldLabel}" Margin="0,12,0,6"/>
+                <WrapPanel x:Name="Legend">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                        <Ellipse Style="{StaticResource LegendDot}" Fill="LimeGreen"/>
+                        <TextBlock x:Name="LegendGreen" Style="{StaticResource LegendText}"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                        <Ellipse Style="{StaticResource LegendDot}" Fill="#E6D200"/>
+                        <TextBlock x:Name="LegendYellow" Style="{StaticResource LegendText}"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                        <Ellipse x:Name="DarkYellowDot" Style="{StaticResource LegendDot}"/>
+                        <TextBlock x:Name="LegendDarkYellow" Style="{StaticResource LegendText}"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                        <Ellipse x:Name="OrangeDot" Style="{StaticResource LegendDot}"/>
+                        <TextBlock x:Name="LegendOrange" Style="{StaticResource LegendText}"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                        <Ellipse Style="{StaticResource LegendDot}" Fill="Red"/>
+                        <TextBlock Text="timeout / failure" Style="{StaticResource LegendText}"/>
+                    </StackPanel>
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- ===== Click action ===== -->
+        <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+            <StackPanel>
+                <TextBlock Text="Action when clicked (optional)" Style="{StaticResource SectionTitle}" Margin="0,0,0,10"/>
+                <TextBox x:Name="ActionInput" Style="{StaticResource Field}" FontFamily="Consolas"
+                         ToolTip="Command run when this target is clicked on the gadget"/>
+                <TextBlock Style="{StaticResource Caption}" Margin="0,6,0,0">
+                    <Run Text="Run when the target is clicked on the gadget."/>
+                    <Run FontFamily="Consolas" FontWeight="SemiBold" Text="%s"/><Run Text=" = address,"/>
+                    <Run FontFamily="Consolas" FontWeight="SemiBold" Text="%a"/><Run Text=" = alias (the address if no alias),"/>
+                    <Run FontFamily="Consolas" FontWeight="SemiBold" Text="%%"/><Run Text=" = %. Example:"/>
+                    <Run FontFamily="Consolas" Text="putty -ssh %s"/><Run Text=". Use"/>
+                    <Run FontFamily="Consolas" Text="cmd /c …"/>
+                    <Run Text="for shell commands."/>
+                </TextBlock>
+            </StackPanel>
+        </Border>
+
+        <!-- ===== Footer ===== -->
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button x:Name="OkButton" Content="OK" MinWidth="96" IsDefault="True" Click="Ok_Click"
+                    Style="{StaticResource PrimaryButton}"/>
+            <Button Content="Cancel" MinWidth="96" IsCancel="True" Margin="8,0,0,0"
+                    Style="{StaticResource SecondaryButton}"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

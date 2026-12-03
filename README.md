@@ -4,32 +4,37 @@ A small Windows desktop gadget (C# / WPF, .NET 8) that continuously checks the r
 
 ## Features
 
-- **Borderless, semi-transparent gadget window** (≈ 340 px wide), draggable anywhere, hidden from the taskbar and Alt+Tab.
+- **Borderless, semi-transparent gadget window** (≈ 340 px wide), draggable anywhere (press and drag), hidden from the taskbar and Alt+Tab.
 - **One row per target** (or a hint to add targets when the list is empty) showing:
-  - a status LED colored by latency: green < 50 ms, yellow < 100 ms, orange ≥ 100 ms, red on timeout/failure;
-  - the target's **alias** if one is defined, otherwise its address (hover to see the address), and the last latency (or `Timeout`);
+  - a status LED colored by latency **relative to the target's timeout**: green < 10 %, yellow 10–30 %, dark yellow 30–70 %, orange 70 % up to the timeout, red on timeout/failure (for a 200 ms timeout: < 20 / < 60 / < 140 / ≤ 200 ms);
+  - the target's **alias** if one is defined, otherwise its address, and the last latency (or `Timeout`); the tooltip shows the address and the click action;
   - a **connection percentage** with a progress bar: green = 100 %, yellow ≥ 80 %, red < 80 %.
 - **Two check modes**, auto-detected from the address or chosen explicitly:
   - **Ping** — ICMP echo; the timeout covers the host-name lookup and the echo together;
   - **URL** — HTTP GET (`http://` / `https://`); any response with status < 500 counts as success.
-- **Per-target settings**: optional alias (display name on the gadget), check interval (1–3600 s, default 1), window size (2–600 samples, default 10) and timeout (250–30000 ms, default 1000 ms for ping, 5000 ms for URL). The connection % is the share of successful checks among the last *window size* checks; a check slower than the timeout counts as a failure.
-- **Settings window** (⚙ button or tray menu), organized in cards: a target table with column headers where alias, interval, window and timeout are edited inline (with live status and a connection bar per row); an *Add target* section (address, optional alias, mode); and *Options* (**Always on top**, **Show interval countdown**). *Remove selected* removes the highlighted row.
+- **Per-target settings**: address, optional alias (display name on the gadget), mode, check interval (1–3600 s, default 5 s for ping, 30 s for URL), number of intervals in the window (2–600 checks, default 10), timeout (50–30000 ms, default 200 ms for ping, 600 ms for URL) and an optional **click action**. The connection % is the share of successful checks among the last *window* checks; a check slower than the timeout counts as a failure.
+- **Click action** (optional): a command run when the target is **clicked** on the gadget, e.g. `putty -ssh %s` or `mstsc /v:%s`. `%s` is replaced by the address, `%a` by the alias (the address if there is no alias), `%%` by `%`. The first word is the program (found via `PATH`), the rest its arguments; use `cmd /c …` for shell commands. **Double-clicking** a target on the gadget opens its *Edit* window instead; dragging never runs the action.
+- **Settings window** (⚙ button or tray menu): a read-only table of the targets (status, address and mode, alias, latency, connection, interval, window, timeout, click action) with the buttons **New**, **Edit** and **Delete** (Edit and Delete need a selected row; double-click or Enter edits, the Delete key deletes, deleting asks for confirmation), and *Options* (**Always on top**, **Show interval countdown**).
+- **New / Edit target window**: address, alias, mode (Auto / Ping / URL), interval, intervals in window, timeout with a live legend of the color limits, and the click action. Switching between ping and URL switches the interval and timeout defaults unless you changed them. Invalid input is explained under the field and OK stays disabled until it is fixed.
 - **About window** (tray *About* or the *About* button in Settings): version, build date/time, source revision (the Git commit it was built from, linked to GitHub) and repository link.
 - **System tray icon** with tooltip `Connectivity Gadget vX.Y.Z` and a menu: *About*, *Settings*, *Exit*, *Open diagnostics log…*. Double-clicking the icon opens the Settings window (or brings it to the front if it is already open). The app keeps running in the tray until *Exit* is chosen.
-- **Interval countdown** (optional, off by default; *Settings → Options*): a thin line under each target that is full when a check starts and empties at the end of the target's interval, colored like the status dot (green / yellow / orange / red for the last result).
+- **Interval countdown** (optional, off by default; *Settings → Options*): a thin line under each target that is full when a check starts and empties at the end of the target's interval, colored like the status dot (the color of the last result).
 - **Desktop-gadget mode** (Always on top **off**, the default): the gadget stays on the desktop and remains visible after Win+D ("Show desktop"):
   - where Explorer provides a desktop `WorkerW` window, the gadget is hosted inside it, so Win+D does not hide it;
   - otherwise (typical on Windows 11) it sits just above the desktop icons, is raised above the desktop while the desktop is the active window (as after Win+D), drops back as soon as another window becomes active, and immediately un-minimizes itself if Explorer minimizes it.
 - **Single instance** — starting a second copy shows "Connectivity Gadget is already running."
-- **Persistent settings** — window position/width, *Always on top*, *Show interval countdown* and the target list (address, alias, mode, interval, window size, timeout).
+- **Persistent settings** — window position/width, *Always on top*, *Show interval countdown* and the target list (address, alias, mode, interval, window size, timeout, click action).
 - **Diagnostics log** of window-management events (attach/detach, Win+D detection).
 
-Default targets on first run: `8.8.8.8` and `1.1.1.1` (ping).
+Default targets on first run: `8.8.8.8` and `1.1.1.1` (ping, 5 s interval, 200 ms timeout).
+
+> The default timeouts are tight on purpose (fast detection). The ping timeout also covers the host-name lookup and the URL timeout the connection setup, so if a reachable target shows red, raise its timeout.
 
 ## Releases
 
 | Version | Date | Notes |
 | --- | --- | --- |
+| [1.11.0](https://github.com/mohtashami740/connectivity_gadget/releases/tag/v1.11.0) | 2026-12-03 | New/Edit target window and New / Edit / Delete in Settings; click action per target; status colors relative to the timeout; new defaults. |
 | [1.10.0](https://github.com/mohtashami740/connectivity_gadget/releases/tag/v1.10.0) | 2026-12-02 | About window shows the source revision (Git commit); workflows on current GitHub action versions. |
 | [1.9.0](https://github.com/mohtashami740/connectivity_gadget/releases/tag/v1.9.0) | 2026-12-02 | First released version. |
 
@@ -73,10 +78,10 @@ The version shown in the tray and the About window is taken from `<Version>` in 
 
 | File | Content |
 | --- | --- |
-| `%APPDATA%\ConnectivityGadget\settings.json` | Window position/width, `Topmost`, `ShowIntervalCountdown`, `TargetList` (address, alias, mode, interval, window size, timeout). Older files containing a plain `Targets` string list are migrated on load; a missing timeout uses the mode default. A corrupt file falls back to defaults. |
+| `%APPDATA%\ConnectivityGadget\settings.json` | Window position/width, `Topmost`, `ShowIntervalCountdown`, `TargetList` (address, alias, mode, interval, window size, timeout, click action). Older files containing a plain `Targets` string list are migrated on load; a missing interval or timeout uses the mode default. Values saved by older versions are kept. A corrupt file falls back to defaults. |
 | `%LOCALAPPDATA%\ConnectivityGadget\logs\gadget.log` | Diagnostics log, recreated on each start. |
 
-Settings are saved when the Settings window closes, when *Always on top* or *Show interval countdown* is toggled, when a target is removed, and on *Exit*.
+Settings are saved when a target is added, edited or deleted, when *Always on top* or *Show interval countdown* is toggled, when the Settings window closes, and on *Exit*.
 
 ## Project structure
 
@@ -95,7 +100,8 @@ Settings are saved when the Settings window closes, when *Always on top* or *Sho
     ├── App.xaml / App.xaml.cs      # Startup, single-instance mutex, shutdown handling
     ├── AboutWindow.xaml / .cs      # Version, build time, repository link
     ├── MainWindow.xaml / .cs       # Gadget window, tray icon, check scheduler, save/load
-    ├── SettingsWindow.xaml / .cs   # Target management and options
+    ├── SettingsWindow.xaml / .cs   # Target table (New / Edit / Delete) and options
+    ├── TargetEditWindow.xaml / .cs # New / Edit target window with validation
     ├── Controls/
     │   └── IntervalCountdownBar.cs # Animated interval countdown line
     ├── Models/
@@ -103,12 +109,14 @@ Settings are saved when the Settings window closes, when *Always on top* or *Sho
     │   └── TargetConfig.cs         # Persisted target definition, URL auto-detection
     ├── Services/
     │   ├── AppInfo.cs              # Version, build time, repository URL from the assembly
+    │   ├── ClickActionRunner.cs    # Expands %s / %a and starts a target's click action
     │   ├── PingService.cs          # ICMP / HTTP checks and rolling connection %
     │   ├── SettingsService.cs      # settings.json load/save and legacy migration
     │   ├── GadgetWindowHelper.cs   # Desktop hosting / Win+D handling
     │   └── GadgetLog.cs            # Diagnostics log and Win+D keyboard hook
     └── Styles/
-        └── GadgetStyles.xaml       # Shared styles (icon button)
+        ├── GadgetStyles.xaml       # Gadget styles (icon button)
+        └── DialogStyles.xaml       # Look of the Settings and New/Edit windows
 ```
 
 ## Known limitations

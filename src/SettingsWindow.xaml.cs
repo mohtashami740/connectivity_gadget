@@ -19,102 +19,101 @@ namespace ConnectivityGadget
             _owner = owner;
             TargetList.ItemsSource = _targets;
 
-            // Initialize the "Always on top" option from the gadget's current state.
+            // Initialize the options from the gadget's current state.
             TopmostCheck.IsChecked = owner?.Topmost == true;
             CountdownCheck.IsChecked = (owner as MainWindow)?.ShowIntervalCountdown == true;
 
-            // Ready to type a new address right away.
-            Loaded += (_, _) => HostInput.Focus();
+            Loaded += (_, _) =>
+            {
+                if (_targets.Count > 0) TargetList.SelectedIndex = 0;
+                TargetList.Focus();
+            };
         }
 
-        /// <summary>Editing a field inside a row selects that row, so "Remove
-        /// selected" always acts on the row the user is working on.</summary>
-        private void TargetItem_PreviewGotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
-        {
-            if (sender is ListBoxItem item && !item.IsSelected)
-            {
-                item.IsSelected = true;
-            }
-        }
+        private MainWindow? Gadget => _owner as MainWindow;
 
         private void TopmostCheck_Click(object sender, RoutedEventArgs e)
         {
-            if (_owner is MainWindow gadget)
-            {
-                gadget.ApplyTopmostSetting(TopmostCheck.IsChecked == true);
-            }
+            Gadget?.ApplyTopmostSetting(TopmostCheck.IsChecked == true);
         }
 
         private void CountdownCheck_Click(object sender, RoutedEventArgs e)
         {
-            if (_owner is MainWindow gadget)
+            Gadget?.ApplyIntervalCountdownSetting(CountdownCheck.IsChecked == true);
+        }
+
+        private void New_Click(object sender, RoutedEventArgs e)
+        {
+            var vm = Gadget?.NewTarget(this);
+            if (vm != null)
             {
-                gadget.ApplyIntervalCountdownSetting(CountdownCheck.IsChecked == true);
+                TargetList.SelectedItem = vm;
+                TargetList.ScrollIntoView(vm);
+            }
+            TargetList.Focus();
+        }
+
+        private void Edit_Click(object sender, RoutedEventArgs e) => EditSelected();
+
+        private void Delete_Click(object sender, RoutedEventArgs e) => DeleteSelected();
+
+        private void TargetItem_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+        {
+            if (sender is ListBoxItem { DataContext: PingTargetViewModel vm })
+            {
+                TargetList.SelectedItem = vm;
+                EditSelected();
+                e.Handled = true;
             }
         }
 
-        private void HostInput_KeyDown(object sender, KeyEventArgs e)
+        private void TargetList_KeyDown(object sender, KeyEventArgs e)
         {
-            if (e.Key == Key.Enter)
+            if (e.Key == Key.Enter && TargetList.SelectedItem != null)
             {
-                AddTarget();
+                EditSelected();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Delete && TargetList.SelectedItem != null)
+            {
+                DeleteSelected();
+                e.Handled = true;
             }
         }
 
-        private void Add_Click(object sender, RoutedEventArgs e)
-        {
-            AddTarget();
-        }
-
-        private void AddTarget()
-        {
-            string address = HostInput.Text.Trim();
-            if (string.IsNullOrEmpty(address))
-            {
-                return;
-            }
-
-            // Mode combo: 0=Auto, 1=Ping, 2=URL
-            string mode = ModeCombo.SelectedIndex switch
-            {
-                1 => "ping",
-                2 => "url",
-                _ => TargetConfig.IsUrlAddress(address) ? "url" : "ping",
-            };
-
-            var vm = new PingTargetViewModel(address)
-            {
-                Mode = mode,
-                Alias = AliasInput.Text,
-                TimeoutMs = TargetConfig.DefaultTimeoutMs(mode),
-            };
-            _targets.Add(vm);
-            HostInput.Clear();
-            AliasInput.Clear();
-            HostInput.Focus();
-        }
-
-        private void Remove_Click(object sender, RoutedEventArgs e)
+        private void EditSelected()
         {
             if (TargetList.SelectedItem is PingTargetViewModel vm)
             {
-                int index = _targets.IndexOf(vm);
-                _targets.Remove(vm);
-
-                // Keep a row selected (the next one, or the new last one) so
-                // several targets can be removed in a row.
-                if (_targets.Count > 0)
-                {
-                    TargetList.SelectedIndex = Math.Min(index, _targets.Count - 1);
-                }
-
-                // The gadget stays visible (it shows an empty-state hint when no
-                // targets are left); just persist the change right away.
-                if (_owner is MainWindow gadget)
-                {
-                    gadget.SavePosition();
-                }
+                Gadget?.EditTarget(vm, this);
+                TargetList.Focus();
             }
+        }
+
+        private void DeleteSelected()
+        {
+            if (TargetList.SelectedItem is not PingTargetViewModel vm) return;
+
+            var answer = MessageBox.Show(this,
+                $"Delete target \"{vm.DisplayName}\"?" +
+                (vm.DisplayName != vm.Host ? $"\n\nAddress: {vm.Host}" : ""),
+                "Delete target", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+            if (answer != MessageBoxResult.Yes) return;
+
+            int index = _targets.IndexOf(vm);
+            _targets.Remove(vm);
+
+            // Keep a row selected (the next one, or the new last one) so
+            // several targets can be deleted in a row.
+            if (_targets.Count > 0)
+            {
+                TargetList.SelectedIndex = Math.Min(index, _targets.Count - 1);
+            }
+            TargetList.Focus();
+
+            // The gadget stays visible (it shows an empty-state hint when no
+            // targets are left); just persist the change right away.
+            Gadget?.SavePosition();
         }
 
         private void Close_Click(object sender, RoutedEventArgs e)
@@ -124,22 +123,10 @@ namespace ConnectivityGadget
 
         private void About_Click(object sender, RoutedEventArgs e)
         {
-            if (_owner is MainWindow gadget)
-                gadget.ShowAbout(this);
+            if (Gadget != null)
+                Gadget.ShowAbout(this);
             else
                 new AboutWindow { Owner = this }.ShowDialog();
-        }
-
-        protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
-        {
-            // Alias and timeout fields commit on LostFocus. Closing with Esc or
-            // the title-bar X does not move focus, so push a pending edit now
-            // so it is not lost (the gadget saves settings after this closes).
-            if (Keyboard.FocusedElement is System.Windows.Controls.TextBox box)
-            {
-                box.GetBindingExpression(System.Windows.Controls.TextBox.TextProperty)?.UpdateSource();
-            }
-            base.OnClosing(e);
         }
     }
 }
