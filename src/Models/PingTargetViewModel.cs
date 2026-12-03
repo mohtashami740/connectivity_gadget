@@ -64,7 +64,7 @@ namespace ConnectivityGadget.Models
             }
         }
 
-        /// <summary>Optional command run when the target is clicked on the
+        /// <summary>Optional command run when the target is double-clicked on the
         /// gadget (%s = address, %a = alias). Empty = no action.</summary>
         public string ClickAction
         {
@@ -82,9 +82,7 @@ namespace ConnectivityGadget.Models
 
         /// <summary>Tooltip of the target's row on the gadget.</summary>
         public string ToolTipText =>
-            _host + "\n" +
-            (HasClickAction ? "Click: " + _clickAction + "\n" : "") +
-            "Double-click: edit";
+            HasClickAction ? _host + "\nDouble-click: " + _clickAction : _host;
 
         /// <summary>Text shown on the gadget: the alias if defined, else the address.</summary>
         public string DisplayName => string.IsNullOrEmpty(_alias) ? _host : _alias;

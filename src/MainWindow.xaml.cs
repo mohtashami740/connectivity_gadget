@@ -141,13 +141,6 @@ namespace ConnectivityGadget
         /// "Settings" menu item).</summary>
         public void OpenSettingsFromTray()
         {
-            // A New/Edit window opened from the gadget is still open: finish
-            // that first.
-            if (_editWindow != null && _settingsWindow == null)
-            {
-                _editWindow.Activate();
-                return;
-            }
             if (!IsVisible) Show();
             OpenSettings();
         }
@@ -291,16 +284,8 @@ namespace ConnectivityGadget
 
         // ===== Mouse on the gadget =====
         // Press and drag anywhere: move the gadget.
-        // Click on a target row: run its click action (if one is defined).
-        // Double-click on a target row: open it in the Edit window.
-        // A single click's action waits for the double-click time, so the
-        // first click of a double-click does not also run the action.
-
-        private readonly System.Windows.Threading.DispatcherTimer _clickTimer = new();
-        private PingTargetViewModel? _pendingClickTarget;
-
-        [DllImport("user32.dll")]
-        private static extern uint GetDoubleClickTime();
+        // Double-click on a target row: run its click action (if one is
+        // defined). Targets are edited only in the Settings window.
 
         private static PingTargetViewModel? TargetFromSource(object source) => source switch
         {
@@ -311,46 +296,17 @@ namespace ConnectivityGadget
 
         private void Window_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
-            PingTargetViewModel? target = TargetFromSource(e.OriginalSource);
-
             if (e.ClickCount >= 2)
             {
-                CancelPendingClick();
-                if (target != null)
+                if (TargetFromSource(e.OriginalSource) is { HasClickAction: true } target)
                 {
                     e.Handled = true;
-                    EditTarget(target, this);
+                    RunClickAction(target);
                 }
                 return;
             }
 
-            double left = Left, top = Top;
             DragMove(); // returns when the mouse button is released
-
-            bool moved = Math.Abs(Left - left) >= 1 || Math.Abs(Top - top) >= 1;
-            if (moved || target == null || !target.HasClickAction) return;
-
-            _pendingClickTarget = target;
-            _clickTimer.Stop();
-            _clickTimer.Interval = TimeSpan.FromMilliseconds(Math.Max(100, (int)GetDoubleClickTime()));
-            _clickTimer.Tick -= ClickTimer_Tick;
-            _clickTimer.Tick += ClickTimer_Tick;
-            _clickTimer.Start();
-        }
-
-        private void CancelPendingClick()
-        {
-            _clickTimer.Stop();
-            _pendingClickTarget = null;
-        }
-
-        private void ClickTimer_Tick(object? sender, EventArgs e)
-        {
-            var target = _pendingClickTarget;
-            CancelPendingClick();
-            // The target may have been deleted or edited in the meantime.
-            if (target == null || !Targets.Contains(target) || !target.HasClickAction) return;
-            RunClickAction(target);
         }
 
         /// <summary>Runs a target's click action and reports start errors.</summary>
@@ -385,8 +341,8 @@ namespace ConnectivityGadget
             }
 
             var dialog = new TargetEditWindow(existing);
-            // Not owned by the gadget while it is hosted inside the desktop
-            // window (a child window makes a poor owner); centered instead.
+            // Not owned by a hidden window or by the gadget while it is hosted
+            // inside the desktop window (a child window makes a poor owner).
             bool ownerUsable = owner.IsVisible && !(owner == this && _gadgetHelper?.IsAttached == true);
             if (ownerUsable)
             {

@@ -150,11 +150,11 @@
         <!-- ===== Click action ===== -->
         <Border Style="{StaticResource Card}" Margin="0,12,0,0">
             <StackPanel>
-                <TextBlock Text="Action when clicked (optional)" Style="{StaticResource SectionTitle}" Margin="0,0,0,10"/>
+                <TextBlock Text="Action on double-click (optional)" Style="{StaticResource SectionTitle}" Margin="0,0,0,10"/>
                 <TextBox x:Name="ActionInput" Style="{StaticResource Field}" FontFamily="Consolas"
-                         ToolTip="Command run when this target is clicked on the gadget"/>
+                         ToolTip="Command run when this target is double-clicked on the gadget"/>
                 <TextBlock Style="{StaticResource Caption}" Margin="0,6,0,0">
-                    <Run Text="Run when the target is clicked on the gadget."/>
+                    <Run Text="Run when the target is double-clicked on the gadget."/>
                     <Run FontFamily="Consolas" FontWeight="SemiBold" Text="%s"/><Run Text=" = address,"/>
                     <Run FontFamily="Consolas" FontWeight="SemiBold" Text="%a"/><Run Text=" = alias (the address if no alias),"/>
                     <Run FontFamily="Consolas" FontWeight="SemiBold" Text="%%"/><Run Text=" = %. Example:"/>

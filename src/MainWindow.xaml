@@ -44,8 +44,8 @@
             <ItemsControl ItemsSource="{Binding Targets}" Margin="0,10,0,0">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <!-- Click: run the target's click action; double-click: edit;
-                             press and drag: move the gadget (MainWindow.xaml.cs). -->
+                        <!-- Double-click: run the target's click action; press and
+                             drag: move the gadget (MainWindow.xaml.cs). -->
                         <Border Padding="8" Margin="0,2" CornerRadius="6" Background="#1AFFFFFF"
                                 ToolTip="{Binding ToolTipText}">
                           <Border.Style>

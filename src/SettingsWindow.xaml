@@ -161,7 +161,7 @@
                         <TextBlock Grid.Column="7" Text="Timeout" Style="{StaticResource ColumnHeader}"
                                    ToolTip="Maximum time for one check"/>
                         <TextBlock Grid.Column="8" Text="Click action" Style="{StaticResource ColumnHeader}"
-                                   ToolTip="Command run when the target is clicked on the gadget"/>
+                                   ToolTip="Command run when the target is double-clicked on the gadget"/>
                     </Grid>
                 </Border>
 

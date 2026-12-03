@@ -5,7 +5,7 @@ using System.Text;
 namespace ConnectivityGadget.Services
 {
     /// <summary>
-    /// Runs a target's click action: a command line such as "putty -ssh %s".
+    /// Runs a target's click action (on double-click on the gadget): a command line such as "putty -ssh %s".
     ///
     /// Placeholders: %s = the target's address, %a = its alias (the address
     /// when no alias is defined), %% = a literal %. Any other % is kept as is.
