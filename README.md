@@ -16,7 +16,7 @@ A small Windows desktop gadget (C# / WPF, .NET 8) that continuously checks the r
 
 <img src="doc/images/new-target.png" alt="New target window" width="420"> <img src="doc/images/edit-target.png" alt="Edit target window" width="420">
 
-The pictures show sample targets; on Windows the windows use the Segoe UI font and native drop-down and check-box styles.
+The pictures are renderings of the program's window layouts with sample targets (not captures from a running system); on Windows the windows use the Segoe UI font and native drop-down and check-box styles.
 
 ## Features
 
@@ -33,14 +33,14 @@ The pictures show sample targets; on Windows the windows use the Segoe UI font a
 - **Settings window** (⚙ button or tray menu): a read-only table of the targets (status, address and mode, alias, latency, connection, interval, window, timeout, click action) with the buttons **New**, **Edit** and **Delete** (Edit and Delete need a selected row; double-click or Enter edits, the Delete key deletes, deleting asks for confirmation), and *Options* (**Always on top**, **Show interval countdown**, **Write diagnostics log** with an *Open log* button).
 - **New / Edit target window**: address, alias, mode (Auto / Ping / URL), interval, intervals in window, timeout with a live legend of the color limits, and the click action. Switching between ping and URL switches the interval and timeout defaults unless you changed them. Invalid input is explained under the field and OK stays disabled until it is fixed.
 - **About window** (tray *About* or the *About* button in Settings): version, build date/time, source revision (the Git commit it was built from, linked to GitHub) and repository link.
-- **System tray icon** with tooltip `Connectivity Gadget vX.Y.Z` and a menu: *About*, *Settings*, *Exit*, *Open diagnostics log…*. Double-clicking the icon opens the Settings window (or brings it to the front if it is already open). The app keeps running in the tray until *Exit* is chosen.
+- **System tray icon** with tooltip `Connectivity Gadget vX.Y.Z` and a menu: *About*, *Settings*, *Exit*. Double-clicking the icon opens the Settings window (or brings it to the front if it is already open). The app keeps running in the tray until *Exit* is chosen.
 - **Interval countdown** (optional, off by default; *Settings → Options*): a thin line under each target that is full when a check starts and empties at the end of the target's interval, colored like the status dot (the color of the last result).
 - **Desktop-gadget mode** (Always on top **off**, the default): the gadget stays on the desktop and remains visible after Win+D ("Show desktop"):
   - where Explorer provides a desktop `WorkerW` window, the gadget is hosted inside it, so Win+D does not hide it;
   - otherwise (typical on Windows 11) it sits just above the desktop icons, is raised above the desktop while the desktop is the active window (as after Win+D), drops back as soon as another window becomes active, and immediately un-minimizes itself if Explorer minimizes it.
 - **Single instance** — starting a second copy shows "Connectivity Gadget is already running."
 - **Persistent settings** — window position/width, *Always on top*, *Show interval countdown*, *Write diagnostics log* and the target list (address, alias, mode, interval, window size, timeout, click action).
-- **Diagnostics log** (optional, **off by default**; *Settings → Options → Write diagnostics log*): records window-management events (attach/detach, Win+D detection, click actions) for troubleshooting. *Open log* next to the option, or *Open diagnostics log…* in the tray menu, opens it. While it is off nothing is written.
+- **Diagnostics log** (optional, **off by default**; *Settings → Options → Write diagnostics log*): records window-management events (attach/detach, Win+D detection, click actions) for troubleshooting. The *Open log* button next to the option opens it. While it is off nothing is written.
 
 Default targets on first run: `8.8.8.8` and `1.1.1.1` (ping, 5 s interval, 200 ms timeout).
 
@@ -50,6 +50,7 @@ Default targets on first run: `8.8.8.8` and `1.1.1.1` (ping, 5 s interval, 200 m
 
 | Version | Date | Notes |
 | --- | --- | --- |
+| [1.12.1](https://github.com/mohtashami740/connectivity_gadget/releases/tag/v1.12.1) | 2026-12-06 | Tray menu item *Open diagnostics log…* removed; use *Open log* in Settings. |
 | [1.12.0](https://github.com/mohtashami740/connectivity_gadget/releases/tag/v1.12.0) | 2026-12-06 | Diagnostics log is optional and off by default (*Settings → Options*); *Open log* button. |
 | [1.11.1](https://github.com/mohtashami740/connectivity_gadget/releases/tag/v1.11.1) | 2026-12-03 | Fix: double-click on a target on the gadget runs its click action instead of opening Edit. |
 | [1.11.0](https://github.com/mohtashami740/connectivity_gadget/releases/tag/v1.11.0) | 2026-12-03 | New/Edit target window and New / Edit / Delete in Settings; click action per target; status colors relative to the timeout; new defaults. |
@@ -73,6 +74,10 @@ Builds and releases run automatically on GitHub Actions (Windows build machines)
 | `.github/workflows/release.yml` | Every push to `main` (merged PR) | Reads `<Version>` from `src/ConnectivityGadget.csproj`. If the tag `vX.Y.Z` does not exist yet, compiles the app, creates the tag and a GitHub release with the zipped `.exe`. Release notes come from `doc/release-notes/vX.Y.Z.md` if present, otherwise GitHub generates them. If the version was not bumped, nothing is released. |
 
 To publish a new release: bump `<Version>` (and `AssemblyVersion`/`FileVersion`) in the csproj, optionally add `doc/release-notes/vX.Y.Z.md`, and merge into `main`.
+
+## Development history
+
+The app grew in small steps, each reviewed on Windows and merged through a pull request: code review and bug fixes (overlapping checks, per-target history, single instance, settings fallback), Win+D handling (desktop hosting with a fallback, confirmed on Windows 11), aliases, the card-style Settings window, the interval countdown, a fix for DNS stalls, the About window, automated builds and releases (first release 1.9.0), the source revision in About, the New/Edit target window with click actions and timeout-relative colors (1.11.x), and the optional diagnostics log (1.12.x). Details: [SRS §8](doc/SRS.md#8-release-history).
 
 ## Requirements
 
