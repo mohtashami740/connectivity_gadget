@@ -2,7 +2,7 @@
 
 ## Connectivity Gadget
 
-**Version covered:** 1.12.0 (Git tag `v1.12.0`); first released version: 1.9.0
+**Version covered:** 1.12.1 (Git tag `v1.12.1`); first released version: 1.9.0
 **Platform:** Microsoft Windows 10/11 (x64), .NET 8 (WPF)
 **Repository:** https://github.com/mohtashami740/connectivity_gadget (source in `src/`)
 
@@ -58,7 +58,7 @@ Standalone WPF application `ConnectivityGadget.exe`, built from `src/Connectivit
 3. Compute and show a rolling connection percentage with a color-coded progress bar.
 4. Per-target alias (display name), mode, interval, window size, timeout and click action, edited in a New/Edit window.
 5. Persist settings in `%APPDATA%\ConnectivityGadget\settings.json`.
-6. Run in the system tray with a context menu (About, Settings, Exit, Open diagnostics log…).
+6. Run in the system tray with a context menu (About, Settings, Exit).
 7. Desktop-gadget behavior: stay visible after Win+D when "Always on top" is off.
 8. Optional "Always on top" mode (default **off**).
 9. Optional interval countdown line under each target (default **off**).
@@ -135,7 +135,7 @@ Check semantics:
 | FR-3.3 | **New** opens the New target window (FR-3.7); on OK the target is appended, selected and settings are saved. |
 | FR-3.4 | **Edit**, double-clicking a row, or Enter on the selected row opens the Edit window for the selected target; on OK the changes apply immediately and settings are saved. |
 | FR-3.5 | **Delete** (or the Delete key) asks "Delete target "<name>"?" (Yes/No, default No; the address is added when an alias is shown). On Yes the target is removed, the next row is selected and settings are saved. Deleting the last target leaves the gadget visible with the empty-state hint (FR-1.3). |
-| FR-3.6 | **Options** card: **Always on top** checkbox, initialized from the gadget's state, applied immediately and saved, with a description that leaving it off keeps the gadget visible after Win+D; and **Show interval countdown** checkbox (FR-1.7), initialized from the gadget's state, applied immediately and saved; and **Write diagnostics log** checkbox (FR-7), initialized from the gadget's state, applied immediately and saved, with a description that shows the log file path, and an **Open log** button next to it (same as the tray item, FR-5.2). Footer: **About** opens the About window (FR-8); **Close** closes the window (also Esc). |
+| FR-3.6 | **Options** card: **Always on top** checkbox, initialized from the gadget's state, applied immediately and saved, with a description that leaving it off keeps the gadget visible after Win+D; and **Show interval countdown** checkbox (FR-1.7), initialized from the gadget's state, applied immediately and saved; and **Write diagnostics log** checkbox (FR-7), initialized from the gadget's state, applied immediately and saved, with a description that shows the log file path, and an **Open log** button next to it, which opens `gadget.log` with the default app — while logging is off this is the log of an earlier run, if one exists; if there is no file it says that logging is off, or that no file exists yet. Footer: **About** opens the About window (FR-8); **Close** closes the window (also Esc). |
 | FR-3.7 | **New / Edit target window** (title "New target" / "Edit target", 560 px wide, height sized to content, modal, centered on the Settings window). Cards: **Target** (Address, Alias (optional), Mode Auto / Ping / URL), **Checking** (Interval (s), Intervals in window, Timeout (ms), and a live **status colors** legend showing the latency limits of each color for the entered timeout) and **Action when clicked (optional)** (monospace field with help on `%s`, `%a`, `%%` and an example). Buttons **OK** (default) and **Cancel** (Esc). New targets start with Mode Auto and the ping defaults; editing starts with the target's values (Mode shows Auto when the stored mode equals the auto-detected one). Only one New/Edit window can be open at a time. |
 | FR-3.8 | **Defaults follow the mode:** when the effective mode changes (address typed in Auto mode, or the Mode box), the interval and timeout are set to the new mode's defaults (FR-2.3, FR-2.4a) if they still hold the previous mode's defaults; values the user changed are kept. |
 | FR-3.9 | **Validation:** the address is required; in URL mode it must be an absolute `http://` or `https://` URL; in ping mode it must not be a URL nor contain spaces or `/`. Interval 1–3600, window 2–600 and timeout 50–30000 must be whole numbers in range. Each problem is shown in red under its field (the "address required" message only after something was typed in the Address box, so a new, empty window shows no error), and **OK** is disabled until all fields are valid. |
@@ -152,7 +152,7 @@ Check semantics:
 | ID | Requirement |
 |---|---|
 | FR-5.1 | A tray icon (a green circle drawn at runtime) is shown with tooltip `Connectivity Gadget vX.Y.Z`. `app.ico` (16/32/48 px) is the executable's icon. |
-| FR-5.2 | Context menu: **About** (opens the About window, FR-8), **Settings** (opens the Settings window, or brings it to the front if already open), **Exit** (saves settings, removes the keyboard hook, disposes the tray icon, quits), **Open diagnostics log…** (opens `gadget.log` with the default app — while logging is off this is the log of an earlier run, if one exists; if there is no file it says that logging is off and where to turn it on, or that no file exists yet). |
+| FR-5.2 | Context menu: **About** (opens the About window, FR-8), **Settings** (opens the Settings window, or brings it to the front if already open), **Exit** (saves settings, removes the keyboard hook, disposes the tray icon, quits). (The former *Open diagnostics log…* item was removed in 1.12.1; the log is opened from Settings → Options → **Open log**, FR-3.6.) |
 | FR-5.3 | Double-clicking the tray icon opens the Settings window, the same as the **Settings** menu item. If Settings is already open it is brought to the front; a second Settings window is never opened. |
 | FR-5.4 | All displayed versions (tray tooltip, About window, log) come from `<Version>` in the csproj (assembly version). |
 
@@ -306,6 +306,7 @@ PingTargetViewModel (runtime only)
 | 1.11.0 | 2026-12-03 | `v1.11.0` | New/Edit target window; Settings with New / Edit / Delete and a read-only table; per-target click action; status colors relative to the timeout (green / yellow / dark yellow / orange / red); new defaults (ping 5 s / 200 ms, URL 30 s / 600 ms), minimum timeout 50 ms. |
 | 1.11.1 | 2026-12-03 | `v1.11.1` | Fix: double-clicking a target on the gadget runs its click action (instead of opening Edit); single click no longer runs it. Targets are edited only in Settings. |
 | 1.12.0 | 2026-12-06 | `v1.12.0` | Diagnostics log is optional (Settings → Options → *Write diagnostics log*), off by default; *Open log* button in Settings. |
+| 1.12.1 | 2026-12-06 | `v1.12.1` | Tray menu: *Open diagnostics log…* removed (the log is opened with *Open log* in Settings). |
 
 ### 8.1 Build and Release Process
 | ID | Requirement |

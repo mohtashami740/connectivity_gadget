@@ -91,13 +91,6 @@ namespace ConnectivityGadget
             exitItem.Click += (s, e) => ExitApplication();
             menu.Items.Add(exitItem);
 
-            menu.Items.Add(new Separator());
-
-            // Diagnostics: opens the Win+D behavior log file.
-            var logItem = new MenuItem { Header = "Open diagnostics log…" };
-            logItem.Click += (s, e) => OpenDiagnosticsLog();
-            menu.Items.Add(logItem);
-
             _trayIcon = new TaskbarIcon
             {
                 Icon = CreateTrayIcon(),
@@ -156,8 +149,8 @@ namespace ConnectivityGadget
             ((App)Application.Current).ExitFromTray();
         }
 
-        /// <summary>Opens the diagnostics log with the default app (tray menu
-        /// and the Settings window's "Open log" button).</summary>
+        /// <summary>Opens the diagnostics log with the default app (the Settings
+        /// window's "Open log" button).</summary>
         public void OpenDiagnosticsLog(Window? owner = null)
         {
             try
