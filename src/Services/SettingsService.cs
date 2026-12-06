@@ -19,6 +19,9 @@ namespace ConnectivityGadget.Services
         /// (global option, default off).</summary>
         public bool ShowIntervalCountdown { get; set; } = false;
 
+        /// <summary>Write the diagnostics log (gadget.log). Default off.</summary>
+        public bool EnableDiagnosticLog { get; set; } = false;
+
         /// <summary>New-style target definitions (address, mode, interval, window).
         /// Null means "never saved" (first run or a pre-1.5 settings file);
         /// an empty list means the user removed every target.</summary>
