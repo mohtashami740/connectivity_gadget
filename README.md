@@ -16,7 +16,7 @@ A small Windows desktop gadget (C# / WPF, .NET 8) that continuously checks the r
 
 <img src="doc/images/new-target.png" alt="New target window" width="420"> <img src="doc/images/edit-target.png" alt="Edit target window" width="420">
 
-The pictures show sample targets; on Windows the windows use the Segoe UI font and native drop-down and check-box styles.
+The pictures are renderings of the program's window layouts with sample targets (not captures from a running system); on Windows the windows use the Segoe UI font and native drop-down and check-box styles.
 
 ## Features
 
@@ -74,6 +74,10 @@ Builds and releases run automatically on GitHub Actions (Windows build machines)
 | `.github/workflows/release.yml` | Every push to `main` (merged PR) | Reads `<Version>` from `src/ConnectivityGadget.csproj`. If the tag `vX.Y.Z` does not exist yet, compiles the app, creates the tag and a GitHub release with the zipped `.exe`. Release notes come from `doc/release-notes/vX.Y.Z.md` if present, otherwise GitHub generates them. If the version was not bumped, nothing is released. |
 
 To publish a new release: bump `<Version>` (and `AssemblyVersion`/`FileVersion`) in the csproj, optionally add `doc/release-notes/vX.Y.Z.md`, and merge into `main`.
+
+## Development history
+
+The app grew in small steps, each reviewed on Windows and merged through a pull request: code review and bug fixes (overlapping checks, per-target history, single instance, settings fallback), Win+D handling (desktop hosting with a fallback, confirmed on Windows 11), aliases, the card-style Settings window, the interval countdown, a fix for DNS stalls, the About window, automated builds and releases (first release 1.9.0), the source revision in About, the New/Edit target window with click actions and timeout-relative colors (1.11.x), and the optional diagnostics log (1.12.x). Details: [SRS §8](doc/SRS.md#8-release-history).
 
 ## Requirements
 
