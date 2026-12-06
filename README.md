@@ -30,7 +30,7 @@ The pictures show sample targets; on Windows the windows use the Segoe UI font a
   - **URL** — HTTP GET (`http://` / `https://`); any response with status < 500 counts as success.
 - **Per-target settings**: address, optional alias (display name on the gadget), mode, check interval (1–3600 s, default 5 s for ping, 30 s for URL), number of intervals in the window (2–600 checks, default 10), timeout (50–30000 ms, default 200 ms for ping, 600 ms for URL) and an optional **click action**. The connection % is the share of successful checks among the last *window* checks; a check slower than the timeout counts as a failure.
 - **Click action** (optional): a command run when the target is **double-clicked** on the gadget, e.g. `putty -ssh %s` or `mstsc /v:%s`. `%s` is replaced by the address, `%a` by the alias (the address if there is no alias), `%%` by `%`. The first word is the program (found via `PATH`), the rest its arguments; use `cmd /c …` for shell commands. A single click or dragging never runs the action; targets are edited in the Settings window.
-- **Settings window** (⚙ button or tray menu): a read-only table of the targets (status, address and mode, alias, latency, connection, interval, window, timeout, click action) with the buttons **New**, **Edit** and **Delete** (Edit and Delete need a selected row; double-click or Enter edits, the Delete key deletes, deleting asks for confirmation), and *Options* (**Always on top**, **Show interval countdown**).
+- **Settings window** (⚙ button or tray menu): a read-only table of the targets (status, address and mode, alias, latency, connection, interval, window, timeout, click action) with the buttons **New**, **Edit** and **Delete** (Edit and Delete need a selected row; double-click or Enter edits, the Delete key deletes, deleting asks for confirmation), and *Options* (**Always on top**, **Show interval countdown**, **Write diagnostics log** with an *Open log* button).
 - **New / Edit target window**: address, alias, mode (Auto / Ping / URL), interval, intervals in window, timeout with a live legend of the color limits, and the click action. Switching between ping and URL switches the interval and timeout defaults unless you changed them. Invalid input is explained under the field and OK stays disabled until it is fixed.
 - **About window** (tray *About* or the *About* button in Settings): version, build date/time, source revision (the Git commit it was built from, linked to GitHub) and repository link.
 - **System tray icon** with tooltip `Connectivity Gadget vX.Y.Z` and a menu: *About*, *Settings*, *Exit*, *Open diagnostics log…*. Double-clicking the icon opens the Settings window (or brings it to the front if it is already open). The app keeps running in the tray until *Exit* is chosen.
@@ -39,8 +39,8 @@ The pictures show sample targets; on Windows the windows use the Segoe UI font a
   - where Explorer provides a desktop `WorkerW` window, the gadget is hosted inside it, so Win+D does not hide it;
   - otherwise (typical on Windows 11) it sits just above the desktop icons, is raised above the desktop while the desktop is the active window (as after Win+D), drops back as soon as another window becomes active, and immediately un-minimizes itself if Explorer minimizes it.
 - **Single instance** — starting a second copy shows "Connectivity Gadget is already running."
-- **Persistent settings** — window position/width, *Always on top*, *Show interval countdown* and the target list (address, alias, mode, interval, window size, timeout, click action).
-- **Diagnostics log** of window-management events (attach/detach, Win+D detection).
+- **Persistent settings** — window position/width, *Always on top*, *Show interval countdown*, *Write diagnostics log* and the target list (address, alias, mode, interval, window size, timeout, click action).
+- **Diagnostics log** (optional, **off by default**; *Settings → Options → Write diagnostics log*): records window-management events (attach/detach, Win+D detection, click actions) for troubleshooting. *Open log* next to the option, or *Open diagnostics log…* in the tray menu, opens it. While it is off nothing is written.
 
 Default targets on first run: `8.8.8.8` and `1.1.1.1` (ping, 5 s interval, 200 ms timeout).
 
@@ -50,6 +50,7 @@ Default targets on first run: `8.8.8.8` and `1.1.1.1` (ping, 5 s interval, 200 m
 
 | Version | Date | Notes |
 | --- | --- | --- |
+| [1.12.0](https://github.com/mohtashami740/connectivity_gadget/releases/tag/v1.12.0) | 2026-12-06 | Diagnostics log is optional and off by default (*Settings → Options*); *Open log* button. |
 | [1.11.1](https://github.com/mohtashami740/connectivity_gadget/releases/tag/v1.11.1) | 2026-12-03 | Fix: double-click on a target on the gadget runs its click action instead of opening Edit. |
 | [1.11.0](https://github.com/mohtashami740/connectivity_gadget/releases/tag/v1.11.0) | 2026-12-03 | New/Edit target window and New / Edit / Delete in Settings; click action per target; status colors relative to the timeout; new defaults. |
 | [1.10.0](https://github.com/mohtashami740/connectivity_gadget/releases/tag/v1.10.0) | 2026-12-02 | About window shows the source revision (Git commit); workflows on current GitHub action versions. |
@@ -95,10 +96,10 @@ The version shown in the tray and the About window is taken from `<Version>` in 
 
 | File | Content |
 | --- | --- |
-| `%APPDATA%\ConnectivityGadget\settings.json` | Window position/width, `Topmost`, `ShowIntervalCountdown`, `TargetList` (address, alias, mode, interval, window size, timeout, click action). Older files containing a plain `Targets` string list are migrated on load; a missing interval or timeout uses the mode default. Values saved by older versions are kept. A corrupt file falls back to defaults. |
-| `%LOCALAPPDATA%\ConnectivityGadget\logs\gadget.log` | Diagnostics log, recreated on each start. |
+| `%APPDATA%\ConnectivityGadget\settings.json` | Window position/width, `Topmost`, `ShowIntervalCountdown`, `EnableDiagnosticLog`, `TargetList` (address, alias, mode, interval, window size, timeout, click action). Older files containing a plain `Targets` string list are migrated on load; a missing interval or timeout uses the mode default. Values saved by older versions are kept. A corrupt file falls back to defaults. |
+| `%LOCALAPPDATA%\ConnectivityGadget\logs\gadget.log` | Diagnostics log — only written while *Write diagnostics log* is on (default off); recreated at the start of each run in which logging is on. |
 
-Settings are saved when a target is added, edited or deleted, when *Always on top* or *Show interval countdown* is toggled, when the Settings window closes, and on *Exit*.
+Settings are saved when a target is added, edited or deleted, when *Always on top*, *Show interval countdown* or *Write diagnostics log* is toggled, when the Settings window closes, and on *Exit*.
 
 ## Project structure
 
@@ -139,7 +140,7 @@ Settings are saved when a target is added, edited or deleted, when *Always on to
 
 ## Known limitations
 
-- **Win+D handling relies on undocumented Explorer behavior** and has to be confirmed on each Windows build (confirmed working with the fallback mode on Windows 11 build 26300); `gadget.log` records which mechanism was used (`DoAttach: hosted in WorkerW …` or the fallback messages).
+- **Win+D handling relies on undocumented Explorer behavior** and has to be confirmed on each Windows build (confirmed working with the fallback mode on Windows 11 build 26300); with *Write diagnostics log* on, `gadget.log` records which mechanism was used (`DoAttach: hosted in WorkerW …` or the fallback messages).
 - In the fallback mode, clicking on the empty desktop also raises the gadget above the desktop until another window becomes active (the same thing that happens after Win+D).
 - If Explorer is restarted while the gadget is hosted inside its `WorkerW`, Windows may destroy the gadget window together with its host; restart the app in that case.
 

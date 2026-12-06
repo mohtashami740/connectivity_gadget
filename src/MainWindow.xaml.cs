@@ -156,27 +156,46 @@ namespace ConnectivityGadget
             ((App)Application.Current).ExitFromTray();
         }
 
-        /// <summary>Opens the diagnostics log in Notepad (for Win+D troubleshooting).</summary>
-        private void OpenDiagnosticsLog()
+        /// <summary>Opens the diagnostics log with the default app (tray menu
+        /// and the Settings window's "Open log" button).</summary>
+        public void OpenDiagnosticsLog(Window? owner = null)
         {
             try
             {
-                GadgetLog.Init();
-                if (System.IO.File.Exists(GadgetLog.LogPath))
-                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-                    {
-                        FileName = GadgetLog.LogPath,
-                        UseShellExecute = true
-                    });
-                else
-                    MessageBox.Show($"No log file yet at:\n{GadgetLog.LogPath}",
-                        "Diagnostics log", MessageBoxButton.OK, MessageBoxImage.Information);
+                bool exists = System.IO.File.Exists(GadgetLog.LogPath);
+                if (!GadgetLog.Enabled && !exists)
+                {
+                    ShowLogMessage(owner,
+                        "The diagnostics log is turned off.\n\n" +
+                        "Turn on \"Write diagnostics log\" in Settings → Options to record it.",
+                        MessageBoxImage.Information);
+                    return;
+                }
+                if (!exists)
+                {
+                    ShowLogMessage(owner, $"No log file yet at:\n{GadgetLog.LogPath}", MessageBoxImage.Information);
+                    return;
+                }
+                // Logging is off but a log from an earlier run exists: open it,
+                // it is the most recent one there is.
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = GadgetLog.LogPath,
+                    UseShellExecute = true
+                });
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Could not open log: " + ex.Message,
-                    "Diagnostics log", MessageBoxButton.OK, MessageBoxImage.Warning);
+                ShowLogMessage(owner, "Could not open log: " + ex.Message, MessageBoxImage.Warning);
             }
+        }
+
+        private static void ShowLogMessage(Window? owner, string text, MessageBoxImage icon)
+        {
+            if (owner != null && owner.IsVisible)
+                MessageBox.Show(owner, text, "Diagnostics log", MessageBoxButton.OK, icon);
+            else
+                MessageBox.Show(text, "Diagnostics log", MessageBoxButton.OK, icon);
         }
 
         protected override void OnSourceInitialized(EventArgs e)
@@ -223,6 +242,8 @@ namespace ConnectivityGadget
         private void LoadSettings()
         {
             var config = _settingsService.Load();
+            // First, so that everything after this is logged (or not).
+            GadgetLog.Enabled = config.EnableDiagnosticLog;
             Left = config.WindowLeft;
             Top = config.WindowTop;
             Width = config.WindowWidth;
@@ -257,6 +278,21 @@ namespace ConnectivityGadget
         public static readonly DependencyProperty ShowIntervalCountdownProperty =
             DependencyProperty.Register(nameof(ShowIntervalCountdown), typeof(bool), typeof(MainWindow),
                 new PropertyMetadata(false));
+
+        /// <summary>Global option: write the diagnostics log (default off).</summary>
+        public bool DiagnosticLogEnabled => GadgetLog.Enabled;
+
+        /// <summary>Called by the settings window when the diagnostics log option changes.</summary>
+        public void ApplyDiagnosticLogSetting(bool enabled)
+        {
+            GadgetLog.Enabled = enabled;
+            if (enabled)
+            {
+                GadgetLog.Write($"Diagnostics log enabled in Settings (mode: {(_gadgetHelper?.IsAttached == true ? "hosted in WorkerW" : "not hosted / fallback")})");
+                GadgetLog.DumpWindow("current state", this);
+            }
+            SavePosition();
+        }
 
         /// <summary>Called by the settings window when the countdown option changes.</summary>
         public void ApplyIntervalCountdownSetting(bool enabled)
@@ -475,6 +511,7 @@ namespace ConnectivityGadget
             config.WindowWidth = Width;
             config.Topmost = Topmost;
             config.ShowIntervalCountdown = ShowIntervalCountdown;
+            config.EnableDiagnosticLog = GadgetLog.Enabled;
             // Always write a list (possibly empty) so that "no targets" is
             // persisted and not replaced by the defaults on the next start.
             config.TargetList = Targets.Select(t => new TargetConfig

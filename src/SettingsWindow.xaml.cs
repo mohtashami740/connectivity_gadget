@@ -22,6 +22,8 @@ namespace ConnectivityGadget
             // Initialize the options from the gadget's current state.
             TopmostCheck.IsChecked = owner?.Topmost == true;
             CountdownCheck.IsChecked = (owner as MainWindow)?.ShowIntervalCountdown == true;
+            DiagnosticLogCheck.IsChecked = (owner as MainWindow)?.DiagnosticLogEnabled == true;
+            DiagnosticLogCaption.Text += "\nLog file: " + Services.GadgetLog.LogPath;
 
             Loaded += (_, _) =>
             {
@@ -40,6 +42,16 @@ namespace ConnectivityGadget
         private void CountdownCheck_Click(object sender, RoutedEventArgs e)
         {
             Gadget?.ApplyIntervalCountdownSetting(CountdownCheck.IsChecked == true);
+        }
+
+        private void DiagnosticLogCheck_Click(object sender, RoutedEventArgs e)
+        {
+            Gadget?.ApplyDiagnosticLogSetting(DiagnosticLogCheck.IsChecked == true);
+        }
+
+        private void OpenLog_Click(object sender, RoutedEventArgs e)
+        {
+            Gadget?.OpenDiagnosticsLog(this);
         }
 
         private void New_Click(object sender, RoutedEventArgs e)

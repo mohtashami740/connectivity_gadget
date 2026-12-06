@@ -15,6 +15,11 @@ namespace ConnectivityGadget.Services
     /// visibility, minimized flag, Z-order position) to identify the mechanism
     /// that hides the window.
     /// Log file: %LOCALAPPDATA%\ConnectivityGadget\logs\gadget.log
+    ///
+    /// Logging is off unless <see cref="Enabled"/> is set (Settings → Options →
+    /// "Write diagnostics log", default off). While it is off nothing is
+    /// written and no file is created; the keyboard hook still runs because
+    /// the Win+D handling needs it.
     /// </summary>
     public static class GadgetLog
     {
@@ -36,23 +41,61 @@ namespace ConnectivityGadget.Services
         private static StreamWriter? _writer;
         private static string _path = "";
 
-        public static string LogPath => _path;
+        private static bool _enabled;
+        private static bool _startedThisRun;
 
+        /// <summary>Full path of the log file (also when logging is off).</summary>
+        public static string LogPath { get; } = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "ConnectivityGadget", "logs", "gadget.log");
+
+        /// <summary>
+        /// Turns logging on or off. Turning it on opens the log file: the first
+        /// time in a run it starts a fresh file, later (re-enabled in the same
+        /// run) it appends. Turning it off writes a last line and closes the file.
+        /// </summary>
+        public static bool Enabled
+        {
+            get { lock (_sync) return _enabled; }
+            set
+            {
+                lock (_sync)
+                {
+                    if (_enabled == value) return;
+                    if (value)
+                    {
+                        _enabled = true;
+                        Init();
+                    }
+                    else
+                    {
+                        Write("=== diagnostics log turned off ===");
+                        _enabled = false;
+                        try { _writer?.Dispose(); } catch { }
+                        _writer = null;
+                    }
+                }
+            }
+        }
+
+        /// <summary>Opens the log file if logging is enabled (no-op otherwise).</summary>
         public static void Init()
         {
             lock (_sync)
             {
-                if (_writer != null) return;
+                if (!_enabled || _writer != null) return;
                 try
                 {
-                    var dir = Path.Combine(
-                        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                        "ConnectivityGadget", "logs");
-                    Directory.CreateDirectory(dir);
-                    _path = Path.Combine(dir, "gadget.log");
-                    // Fresh file per run so diagnosis logs stay small and readable.
-                    _writer = new StreamWriter(_path, append: false) { AutoFlush = true };
-                    Write($"=== session start === version={AppVersionString()} OS={Environment.OSVersion} " +
+                    _path = LogPath;
+                    Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+                    // Fresh file per run so diagnosis logs stay small and readable;
+                    // re-enabling in the same run appends.
+                    bool append = _startedThisRun;
+                    _startedThisRun = true;
+                    _writer = new StreamWriter(_path, append) { AutoFlush = true };
+                    Write(append
+                        ? "=== diagnostics log turned on ==="
+                        : $"=== session start === version={AppVersionString()} OS={Environment.OSVersion} " +
                           $"64bit={Environment.Is64BitOperatingSystem} localPath={_path}");
                 }
                 catch (Exception ex)
@@ -76,6 +119,7 @@ namespace ConnectivityGadget.Services
         {
             lock (_sync)
             {
+                if (!_enabled) return;
                 if (_writer == null) Init();
                 try { _writer?.WriteLine($"{DateTime.Now:HH:mm:ss.fff} [{System.Threading.Thread.CurrentThread.ManagedThreadId:D2}] {message}"); }
                 catch (Exception ex) { Debug.WriteLine("GadgetLog write failed: " + ex); }
@@ -85,6 +129,7 @@ namespace ConnectivityGadget.Services
         /// <summary>Dumps the full native state of a window (styles, visibility, Z-order).</summary>
         public static void DumpWindow(string tag, Window window)
         {
+            if (!Enabled) return;
             try
             {
                 IntPtr h = new WindowInteropHelper(window).Handle;
