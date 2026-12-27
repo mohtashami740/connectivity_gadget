@@ -1,46 +1,28 @@
-# Build check: compiles the app on Windows for every pull request into main
-# tests the installer, and attaches the program and installer to the run (Actions tab -> run -> Artifacts)
-# so a PR can be tested before it is merged.
+# TEMPORARY, branch only: tests the winget manifest with the real winget.
 name: Build
-
 on:
-  pull_request:
-    branches: [main]
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
-  build:
+  winget-test:
     runs-on: windows-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: 10.0.x
-
-      # Framework-dependent single-file exe (needs the .NET 10 Desktop Runtime).
-      - name: Build
-        run: >
-          dotnet publish src/ConnectivityGadget.csproj -c Release -r win-x64
-          --self-contained false -p:PublishSingleFile=true -o publish
-          -p:SourceRevisionId=${{ github.sha }}
-
-      # Inno Setup 6 is preinstalled on the GitHub Windows machines.
-      - name: Build and test installer
+      - name: winget validate, install, run, uninstall
         shell: pwsh
         run: |
-          $version = (Select-Xml -Path src/ConnectivityGadget.csproj -XPath '//Version').Node.InnerText.Trim()
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DAppVersion=$version" installer\ConnectivityGadget.iss
-          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
-          ./installer/test-installer.ps1 -Setup "dist/ConnectivityGadget-v$version-win-x64-setup.exe" -Version $version
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: ConnectivityGadget-pr${{ github.event.pull_request.number }}-win-x64
-          path: |
-            publish/ConnectivityGadget.exe
-            dist/*-setup.exe
-          retention-days: 14
+          function Check($t) { if ($LASTEXITCODE -ne 0) { throw "FAILED: $t ($LASTEXITCODE)" }; Write-Host "ok: $t" }
+          winget --version; Check 'winget available'
+          winget settings --enable LocalManifestFiles; Check 'local manifests enabled'
+          winget validate installer/winget-test --disable-interactivity; Check 'validate'
+          winget install --manifest installer/winget-test --accept-package-agreements --accept-source-agreements --disable-interactivity; Check 'install'
+          $exe = "$env:LOCALAPPDATA\Programs\Connectivity Gadget\ConnectivityGadget.exe"
+          if (-not (Test-Path $exe)) { throw 'FAILED: exe missing' }
+          $p = Start-Process $exe -PassThru; Start-Sleep 8
+          if ($p.HasExited) { throw 'FAILED: gadget exited' }; Write-Host 'ok: gadget runs'
+          winget list 'Connectivity Gadget' --accept-source-agreements --disable-interactivity; Check 'list'
+          winget uninstall 'Connectivity Gadget' --accept-source-agreements --disable-interactivity; Check 'uninstall'
+          Start-Sleep 5
+          if (Test-Path $exe) { throw 'FAILED: exe still there' }; Write-Host 'ok: removed'
