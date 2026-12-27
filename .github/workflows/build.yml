@@ -2,10 +2,16 @@
 name: Build
 on:
   workflow_dispatch:
+    inputs:
+      submit:
+        description: Submit the manifest to microsoft/winget-pkgs
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   winget-test:
+    if: ${{ !inputs.submit }}
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
@@ -26,3 +32,19 @@ jobs:
           winget uninstall 'Connectivity Gadget' --accept-source-agreements --disable-interactivity; Check 'uninstall'
           Start-Sleep 5
           if (Test-Path $exe) { throw 'FAILED: exe still there' }; Write-Host 'ok: removed'
+
+  winget-submit:
+    if: ${{ inputs.submit }}
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Submit to winget-pkgs
+        shell: pwsh
+        env:
+          WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: |
+          if (-not $env:WINGET_CREATE_GITHUB_TOKEN) { throw 'The secret WINGET_TOKEN is not set' }
+          Invoke-WebRequest https://aka.ms/wingetcreate/latest -OutFile wingetcreate.exe
+          ./wingetcreate.exe submit --no-open --prtitle "New package: mohtashami740.ConnectivityGadget version 1.13.0" installer/winget-test
+          if ($LASTEXITCODE -ne 0) { throw "wingetcreate failed ($LASTEXITCODE)" }
