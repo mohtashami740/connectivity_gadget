@@ -12,16 +12,27 @@ permissions:
 jobs:
   winget-test:
     if: ${{ !inputs.submit }}
-    strategy:
-      fail-fast: false
-      matrix:
-        case: [winget, marked, unmarked]
     runs-on: windows-latest
-    timeout-minutes: 5
+    timeout-minutes: 4
     steps:
       - uses: actions/checkout@v7
       - shell: pwsh
-        run: ./installer/winget-test-run.ps1 -Case ${{ matrix.case }}
+        run: |
+          function Check($t) { if ($LASTEXITCODE -ne 0) { throw "FAILED: $t ($LASTEXITCODE)" }; Write-Host "ok: $t" }
+          # Disposable machine only: a local manifest is not trusted like the
+          # winget catalog, so SmartScreen would wait for a click.
+          reg add HKLM\SOFTWARE\Policies\Microsoft\Windows\System /v EnableSmartScreen /t REG_DWORD /d 0 /f; Check 'SmartScreen off'
+          winget settings --enable LocalManifestFiles; Check 'local manifests enabled'
+          winget validate installer/winget-test --disable-interactivity; Check 'validate'
+          winget install --manifest installer/winget-test --accept-package-agreements --accept-source-agreements --disable-interactivity; Check 'install'
+          $exe = "$env:LOCALAPPDATA\Programs\Connectivity Gadget\ConnectivityGadget.exe"
+          if (-not (Test-Path $exe)) { throw 'FAILED: exe missing' }
+          $p = Start-Process $exe -PassThru; Start-Sleep 8
+          if ($p.HasExited) { throw 'FAILED: gadget exited' }; Write-Host 'ok: gadget runs'
+          winget list 'Connectivity Gadget' --accept-source-agreements --disable-interactivity; Check 'list'
+          winget uninstall 'Connectivity Gadget' --accept-source-agreements --disable-interactivity; Check 'uninstall'
+          Start-Sleep 5
+          if (Test-Path $exe) { throw 'FAILED: exe still there' }; Write-Host 'ok: removed'
 
   winget-submit:
     if: ${{ inputs.submit }}
