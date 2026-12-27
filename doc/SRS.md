@@ -2,8 +2,8 @@
 
 ## Connectivity Gadget
 
-**Version covered:** 1.12.1 (Git tag `v1.12.1`); first released version: 1.9.0
-**Platform:** Microsoft Windows 10/11 (x64), .NET 8 (WPF)
+**Version covered:** 1.13.0 (Git tag `v1.13.0`); first released version: 1.9.0
+**Platform:** Microsoft Windows 10/11 (x64), .NET 10 (WPF)
 **Repository:** https://github.com/mohtashami740/connectivity_gadget (source in `src/`)
 
 This document describes the behavior implemented in the current source code. It is not a roadmap: only existing functionality is specified.
@@ -72,7 +72,7 @@ Technical desktop users who want at-a-glance visibility of network/service healt
 
 ### 2.4 Constraints
 - Windows only (Win32 interop).
-- .NET 8 WPF; the only third-party dependency is `Hardcodet.NotifyIcon.Wpf` 2.0.1.
+- .NET 10 WPF; the only third-party dependency is `Hardcodet.NotifyIcon.Wpf` 2.0.1.
 - ICMP may be blocked by firewalls; URL mode can be used instead.
 - Desktop-layer hosting relies on undocumented Explorer window structure and must degrade gracefully.
 
@@ -261,6 +261,7 @@ PingTargetViewModel (runtime only)
 | D25 | Click action started via the Windows shell with the first word as program; no implicit `cmd` | GUI and console programs both work and get their own window; no hidden shell windows; shell features stay available via `cmd /c` |
 | D26 | Lower timeout limit 50 ms; defaults 200 ms (ping) / 600 ms (URL), interval 5 s / 30 s | Requested defaults for fast detection; the timeout covers the name lookup (ping) and connection setup (URL), so slow lookups or first HTTPS connections can need a larger value |
 | D27 | Diagnostics log optional and off by default (since 1.12.0); the keyboard hook keeps running when it is off | The log is only needed for troubleshooting Win+D; by default the app writes no files besides its settings. The hook drives Win+D handling, not just logging |
+| D28 | Per-user Inno Setup installer besides the zip; settings are kept on uninstall | Start menu shortcut, uninstaller and silent installation for winget without administrator rights |
 
 ---
 
@@ -307,6 +308,7 @@ PingTargetViewModel (runtime only)
 | 1.11.1 | 2026-12-03 | `v1.11.1` | Fix: double-clicking a target on the gadget runs its click action (instead of opening Edit); single click no longer runs it. Targets are edited only in Settings. |
 | 1.12.0 | 2026-12-06 | `v1.12.0` | Diagnostics log is optional (Settings → Options → *Write diagnostics log*), off by default; *Open log* button in Settings. |
 | 1.12.1 | 2026-12-06 | `v1.12.1` | Tray menu: *Open diagnostics log…* removed (the log is opened with *Open log* in Settings). |
+| 1.13.0 | 2026-12-27 | `v1.13.0` | Per-user installer with optional start at sign-in; .NET 10 instead of .NET 8 (out of support). |
 
 ### 8.1 Development History
 How the product reached its current state (each step was implemented, reviewed by the user on Windows and merged through a pull request):
@@ -322,12 +324,15 @@ How the product reached its current state (each step was implemented, reviewed b
 | 7 | 1.11.0 | New/Edit target window with validation and mode-dependent defaults; New / Edit / Delete in a read-only Settings table; click action per target; status colors relative to the timeout; new defaults. |
 | 8 | 1.11.1 | Click action moved to double-click on the gadget; editing only in Settings; README screenshots (renderings of the window layouts). |
 | 9 | 1.12.0 / 1.12.1 | Diagnostics log made optional and off by default, with an *Open log* button in Settings; the tray *Open diagnostics log…* item removed. |
+| 10 | 1.13.0 | Per-user installer, tested automatically on every pull request; move to .NET 10; preparation for winget (`doc/winget.md`). |
 
 ### 8.2 Build and Release Process
 | ID | Requirement |
 |---|---|
 | REL-1 | Every pull request into `main` is compiled on a GitHub-hosted Windows machine (`.github/workflows/build.yml`); the built program is attached to the run as an artifact. A failed build is visible on the PR before merging. |
 | REL-2 | Every push to `main` runs `.github/workflows/release.yml`: it reads `<Version>` from the csproj and, if no release `vX.Y.Z` exists, compiles the app and publishes a GitHub release tagged `vX.Y.Z` on that commit, marked as latest. If the version is unchanged, nothing is released. If the build fails, no release is created. |
-| REL-3 | The release asset is `ConnectivityGadget-vX.Y.Z-win-x64.zip` containing a framework-dependent single-file `ConnectivityGadget.exe` (`dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:SourceRevisionId=<commit>`); it requires the .NET 8 Desktop Runtime (x64). The executable is not code-signed. |
+| REL-3 | The portable release asset is `ConnectivityGadget-vX.Y.Z-win-x64.zip` containing a framework-dependent single-file `ConnectivityGadget.exe` (`dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:SourceRevisionId=<commit>`); it requires the .NET 10 Desktop Runtime (x64). The executable is not code-signed. |
 | REL-4 | Release notes are taken from `doc/release-notes/vX.Y.Z.md` if that file exists, otherwise generated by GitHub. |
 | REL-5 | Workflows use current major versions of the GitHub actions (`actions/checkout@v7`, `actions/setup-dotnet@v6`, `actions/upload-artifact@v7`), which run on Node.js 24. |
+| REL-6 | Each release also contains `ConnectivityGadget-vX.Y.Z-win-x64-setup.exe` (Inno Setup, `installer/ConnectivityGadget.iss`): installs per user without administrator rights, with Start menu shortcut, uninstaller and optional start at sign-in (off by default). An upgrade closes a running gadget; a silent upgrade starts it again. Uninstalling closes the gadget and keeps the settings. |
+| REL-7 | If the secret `WINGET_TOKEN` is set, each new release is submitted to winget with `wingetcreate update`; otherwise this step is skipped. |

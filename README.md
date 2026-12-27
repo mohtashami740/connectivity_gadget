@@ -1,6 +1,6 @@
 # Connectivity Gadget
 
-A small Windows desktop gadget (C# / WPF, .NET 8) that continuously checks the reachability of user-defined targets — hosts/IPs via ICMP ping or web endpoints via HTTP(S) GET — and shows the live latency and a rolling connection percentage for each one.
+A small Windows desktop gadget (C# / WPF, .NET 10) that continuously checks the reachability of user-defined targets — hosts/IPs via ICMP ping or web endpoints via HTTP(S) GET — and shows the live latency and a rolling connection percentage for each one.
 
 ## Screenshots
 
@@ -50,6 +50,7 @@ Default targets on first run: `8.8.8.8` and `1.1.1.1` (ping, 5 s interval, 200 m
 
 | Version | Date | Notes |
 | --- | --- | --- |
+| [1.13.0](https://github.com/mohtashami740/connectivity_gadget/releases/tag/v1.13.0) | 2026-12-27 | Installer (per user, optional start at sign-in); needs the .NET 10 Desktop Runtime. |
 | [1.12.1](https://github.com/mohtashami740/connectivity_gadget/releases/tag/v1.12.1) | 2026-12-06 | Tray menu item *Open diagnostics log…* removed; use *Open log* in Settings. |
 | [1.12.0](https://github.com/mohtashami740/connectivity_gadget/releases/tag/v1.12.0) | 2026-12-06 | Diagnostics log is optional and off by default (*Settings → Options*); *Open log* button. |
 | [1.11.1](https://github.com/mohtashami740/connectivity_gadget/releases/tag/v1.11.1) | 2026-12-03 | Fix: double-click on a target on the gadget runs its click action instead of opening Edit. |
@@ -59,8 +60,12 @@ Default targets on first run: `8.8.8.8` and `1.1.1.1` (ping, 5 s interval, 200 m
 
 ### Download and run
 
-1. Install the free **.NET 8 Desktop Runtime (x64)** if it is not installed yet: <https://dotnet.microsoft.com/download/dotnet/8.0> (".NET Desktop Runtime 8.0.x", Windows x64).
-2. Download `ConnectivityGadget-vX.Y.Z-win-x64.zip` from the [Releases page](https://github.com/mohtashami740/connectivity_gadget/releases), extract it and start `ConnectivityGadget.exe`.
+1. Install the free **.NET 10 Desktop Runtime (x64)** if it is not installed yet: <https://dotnet.microsoft.com/download/dotnet/10.0> (".NET Desktop Runtime 10.0.x", Windows x64).
+2. From the [Releases page](https://github.com/mohtashami740/connectivity_gadget/releases), either
+   - run `ConnectivityGadget-vX.Y.Z-win-x64-setup.exe`: installs for the current user (no administrator rights) with a Start menu shortcut, an uninstaller and an optional *Start when I sign in to Windows*; or
+   - extract `ConnectivityGadget-vX.Y.Z-win-x64.zip` and start `ConnectivityGadget.exe` (no installation).
+
+Uninstalling keeps your settings in `%APPDATA%\ConnectivityGadget`.
 
 The program is a single small `.exe` (framework-dependent, not code-signed), so Windows SmartScreen may show an "unknown publisher" warning on first start (*More info → Run anyway*).
 
@@ -70,8 +75,8 @@ Builds and releases run automatically on GitHub Actions (Windows build machines)
 
 | Workflow | When | What |
 | --- | --- | --- |
-| `.github/workflows/build.yml` | Every pull request into `main` | Compiles the app; the built `ConnectivityGadget.exe` is attached to the run (*Actions* tab → run → *Artifacts*) for testing before merge. |
-| `.github/workflows/release.yml` | Every push to `main` (merged PR) | Reads `<Version>` from `src/ConnectivityGadget.csproj`. If the tag `vX.Y.Z` does not exist yet, compiles the app, creates the tag and a GitHub release with the zipped `.exe`. Release notes come from `doc/release-notes/vX.Y.Z.md` if present, otherwise GitHub generates them. If the version was not bumped, nothing is released. |
+| `.github/workflows/build.yml` | Every pull request into `main` | Compiles the app and tests the installer (install, upgrade, uninstall); the built `ConnectivityGadget.exe` and the installer are attached to the run (*Actions* tab → run → *Artifacts*) for testing before merge. |
+| `.github/workflows/release.yml` | Every push to `main` (merged PR) | Reads `<Version>` from `src/ConnectivityGadget.csproj`. If the tag `vX.Y.Z` does not exist yet, compiles the app, creates the tag and a GitHub release with the installer and the zipped `.exe`, and submits the version to winget if that is set up ([doc/winget.md](doc/winget.md)). Release notes come from `doc/release-notes/vX.Y.Z.md` if present, otherwise GitHub generates them. If the version was not bumped, nothing is released. |
 
 To publish a new release: bump `<Version>` (and `AssemblyVersion`/`FileVersion`) in the csproj, optionally add `doc/release-notes/vX.Y.Z.md`, and merge into `main`.
 
@@ -82,7 +87,7 @@ The app grew in small steps, each reviewed on Windows and merged through a pull 
 ## Requirements
 
 - Windows 10 or 11 (x64)
-- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) to build
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) to build
 - NuGet dependency: `Hardcodet.NotifyIcon.Wpf` 2.0.1 (restored automatically)
 
 The version number follows MAJOR.MINOR.PATCH (feature → minor, fix → patch).
@@ -116,10 +121,14 @@ Settings are saved when a target is added, edited or deleted, when *Always on to
 │   └── release.yml                 # Automatic tag + release on main
 ├── doc/
 │   ├── SRS.md                      # Software Requirements Specification
+│   ├── winget.md                   # How to publish on winget
 │   ├── images/                     # Screenshots used in this README
 │   └── release-notes/              # Release notes per version (vX.Y.Z.md)
+├── installer/
+│   ├── ConnectivityGadget.iss      # Inno Setup installer script
+│   └── test-installer.ps1          # Install / upgrade / uninstall test (GitHub Actions)
 └── src/
-    ├── ConnectivityGadget.csproj   # .NET 8 WPF project, version number
+    ├── ConnectivityGadget.csproj   # .NET 10 WPF project, version number
     ├── app.ico                     # Application (exe) icon, 16/32/48 px
     ├── App.xaml / App.xaml.cs      # Startup, single-instance mutex, shutdown handling
     ├── AboutWindow.xaml / .cs      # Version, build time, repository link
@@ -152,3 +161,7 @@ Settings are saved when a target is added, edited or deleted, when *Always on to
 ## License
 
 No license has been specified yet. All rights reserved by the author.
+
+## License
+
+[MIT](LICENSE)

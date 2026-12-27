@@ -285,7 +285,7 @@ namespace ConnectivityGadget.Services
                             {
                                 _lastWinComboLogged = DateTime.Now;
                                 Write(">>> Win+D detected by low-level keyboard hook <<<");
-                                // Delegate.BeginInvoke is not supported on .NET 8
+                                // Delegate.BeginInvoke is not supported on .NET
                                 // (PlatformNotSupportedException), so invoke the
                                 // handler directly. Handlers must only queue work
                                 // (Dispatcher.BeginInvoke) and return immediately
