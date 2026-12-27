@@ -161,3 +161,7 @@ Settings are saved when a target is added, edited or deleted, when *Always on to
 ## License
 
 No license has been specified yet. All rights reserved by the author.
+
+## License
+
+[MIT](LICENSE)
