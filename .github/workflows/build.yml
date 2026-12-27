@@ -13,15 +13,15 @@ jobs:
   winget-test:
     if: ${{ !inputs.submit }}
     runs-on: windows-latest
-    timeout-minutes: 4
+    timeout-minutes: 3
     steps:
       - uses: actions/checkout@v7
       - shell: pwsh
         run: |
           function Check($t) { if ($LASTEXITCODE -ne 0) { throw "FAILED: $t ($LASTEXITCODE)" }; Write-Host "ok: $t" }
-          # Disposable machine only: a local manifest is not trusted like the
-          # winget catalog, so SmartScreen would wait for a click.
-          reg add HKLM\SOFTWARE\Policies\Microsoft\Windows\System /v EnableSmartScreen /t REG_DWORD /d 0 /f; Check 'SmartScreen off'
+          # Disposable machine only: treat github.com as a trusted site, so the
+          # installer gets zone 2 like a package from the winget catalog.
+          foreach ($map in 'Domains', 'EscDomains') { reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings\ZoneMap\$map\github.com" /v https /t REG_DWORD /d 2 /f }
           winget settings --enable LocalManifestFiles; Check 'local manifests enabled'
           winget validate installer/winget-test --disable-interactivity; Check 'validate'
           winget install --manifest installer/winget-test --accept-package-agreements --accept-source-agreements --disable-interactivity; Check 'install'
