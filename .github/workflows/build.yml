@@ -28,8 +28,14 @@ jobs:
           --self-contained false -p:PublishSingleFile=true -o publish
           -p:SourceRevisionId=${{ github.sha }}
 
+      - name: TEMPORARY UI test
+        shell: pwsh
+        timeout-minutes: 3
+        run: ./installer/ui-test.ps1
+
       # Inno Setup 6 is preinstalled on the GitHub Windows machines.
       - name: Build and test installer
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: |
           $version = (Select-Xml -Path src/ConnectivityGadget.csproj -XPath '//Version').Node.InnerText.Trim()

@@ -48,6 +48,16 @@ Start-Sleep -Seconds 5
 Assert (@(Gadget).Count -eq 1) 'exactly one gadget runs'
 Assert (StartupValue) 'start at sign-in enabled by the task'
 
+Write-Host '--- Start at sign-in changed in the app'
+Remove-ItemProperty $runKey ConnectivityGadget
+RunSilent $Setup
+Assert (-not (StartupValue)) 'upgrade keeps it off'
+Set-ItemProperty $runKey ConnectivityGadget "`"$exe`""
+RunSilent $Setup
+Assert (StartupValue) 'upgrade keeps it on'
+Assert (WaitFor { Gadget }) 'gadget runs again'
+Start-Sleep -Seconds 5
+
 Write-Host '--- Uninstall while running'
 RunSilent (Join-Path $dir 'unins000.exe')
 Assert (WaitFor { -not (Test-Path $dir) }) 'install folder removed'

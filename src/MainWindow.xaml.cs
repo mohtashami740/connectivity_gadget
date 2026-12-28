@@ -31,6 +31,12 @@ namespace ConnectivityGadget
             _pingService = new PingService();
 
             LoadSettings();
+            // A deleted target has no summary any more.
+            Targets.CollectionChanged += (_, _) =>
+            {
+                if (_summaryWindow != null && !Targets.Contains(_summaryWindow.Target))
+                    _summaryWindow.Close();
+            };
             InitTrayIcon();
             StartPingLoop();
         }
@@ -183,6 +189,22 @@ namespace ConnectivityGadget
             }
         }
 
+        /// <summary>Opens settings.json in the default text editor (the
+        /// Settings window's "Show settings file" button).</summary>
+        public void OpenSettingsFile(Window owner)
+        {
+            try
+            {
+                SavePosition(); // the file exists and is up to date
+                TextEditorLauncher.Open(_settingsService.FilePath);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(owner, $"Could not open the settings file:\n{_settingsService.FilePath}\n\n{ex.Message}",
+                    "Settings", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
         private static void ShowLogMessage(Window? owner, string text, MessageBoxImage icon)
         {
             if (owner != null && owner.IsVisible)
@@ -314,7 +336,8 @@ namespace ConnectivityGadget
         // ===== Mouse on the gadget =====
         // Press and drag anywhere: move the gadget.
         // Double-click on a target row: run its click action (if one is
-        // defined). Targets are edited only in the Settings window.
+        // defined). Right-click on a target row: show its summary.
+        // Targets are edited only in the Settings window.
 
         private static PingTargetViewModel? TargetFromSource(object source) => source switch
         {
@@ -336,6 +359,42 @@ namespace ConnectivityGadget
             }
 
             DragMove(); // returns when the mouse button is released
+        }
+
+        private void Window_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            if (TargetFromSource(e.OriginalSource) is { } target)
+            {
+                e.Handled = true;
+                ShowSummary(target);
+            }
+        }
+
+        private SummaryWindow? _summaryWindow;
+
+        /// <summary>Shows the totals of a target. There is one Summary window;
+        /// it switches to the target if it is already open.</summary>
+        private void ShowSummary(PingTargetViewModel target)
+        {
+            if (_summaryWindow == null)
+            {
+                // No owner: Windows would move the summary to the bottom
+                // together with the gadget (desktop-gadget mode).
+                _summaryWindow = new SummaryWindow(target)
+                {
+                    WindowStartupLocation = WindowStartupLocation.CenterScreen,
+                    Topmost = Topmost,
+                };
+                _summaryWindow.Closed += (_, _) => _summaryWindow = null;
+                _summaryWindow.Show();
+            }
+            else
+            {
+                _summaryWindow.ShowTarget(target);
+                if (_summaryWindow.WindowState == WindowState.Minimized)
+                    _summaryWindow.WindowState = WindowState.Normal;
+            }
+            _summaryWindow.Activate();
         }
 
         /// <summary>Runs a target's click action and reports start errors.</summary>

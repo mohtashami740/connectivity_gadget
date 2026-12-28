@@ -256,32 +256,63 @@
         <Border Grid.Row="2" Style="{StaticResource Card}" Margin="0,12,0,0">
             <StackPanel>
                 <TextBlock Text="Options" Style="{StaticResource SectionTitle}" Margin="0,0,0,10"/>
-                <CheckBox x:Name="TopmostCheck" Content="Always on top" FontWeight="SemiBold"
-                          IsChecked="False" Click="TopmostCheck_Click" VerticalContentAlignment="Center"
-                          ToolTip="Keep the gadget above all windows. When disabled it behaves like a desktop gadget and survives Win+D."/>
-                <TextBlock Style="{StaticResource Caption}" Margin="20,3,0,0"
-                           Text="Keeps the gadget above all windows. Leave it off to keep the gadget on the desktop, where it stays visible after Win+D (Show desktop)."/>
-                <CheckBox x:Name="CountdownCheck" Content="Show interval countdown" FontWeight="SemiBold"
-                          IsChecked="False" Click="CountdownCheck_Click" VerticalContentAlignment="Center"
-                          Margin="0,12,0,0"
-                          ToolTip="Show a thin line under each target on the gadget that empties until the next check"/>
-                <TextBlock Style="{StaticResource Caption}" Margin="20,3,0,0"
-                           Text="Shows a thin line under each target on the gadget. It is full when a check starts and empties at the end of the target's interval; its color is the color of the target's status dot (last result)."/>
-                <Grid Margin="0,12,0,0">
+                <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="28"/>
+                        <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
                     <StackPanel Grid.Column="0">
-                        <CheckBox x:Name="DiagnosticLogCheck" Content="Write diagnostics log" FontWeight="SemiBold"
-                                  IsChecked="False" Click="DiagnosticLogCheck_Click" VerticalContentAlignment="Center"
-                                  ToolTip="Record window-management events (desktop hosting, Win+D) in a log file for troubleshooting"/>
-                        <TextBlock x:Name="DiagnosticLogCaption" Style="{StaticResource Caption}" Margin="20,3,0,0"
-                                   Text="Records window-management events (desktop hosting, Win+D handling, click actions) for troubleshooting. Off by default; nothing is written while it is off."/>
+                        <CheckBox x:Name="StartupCheck" Content="Start with Windows" FontWeight="SemiBold"
+                                  IsChecked="False" Click="StartupCheck_Click" VerticalContentAlignment="Center"
+                                  ToolTip="Start the gadget automatically when you sign in to Windows"/>
+                        <TextBlock Style="{StaticResource Caption}" Margin="20,3,0,0"
+                                   Text="Starts the gadget automatically when you sign in."/>
+                        <CheckBox x:Name="TopmostCheck" Content="Always on top" FontWeight="SemiBold"
+                                  IsChecked="False" Click="TopmostCheck_Click" VerticalContentAlignment="Center"
+                                  Margin="0,12,0,0"
+                                  ToolTip="Keep the gadget above all windows. When disabled it behaves like a desktop gadget and survives Win+D."/>
+                        <TextBlock Style="{StaticResource Caption}" Margin="20,3,0,0"
+                                   Text="Keeps the gadget above all windows. Leave it off to keep the gadget on the desktop, where it stays visible after Win+D (Show desktop)."/>
+                        <CheckBox x:Name="CountdownCheck" Content="Show interval countdown" FontWeight="SemiBold"
+                                  IsChecked="False" Click="CountdownCheck_Click" VerticalContentAlignment="Center"
+                                  Margin="0,12,0,0"
+                                  ToolTip="Show a thin line under each target on the gadget that empties until the next check"/>
+                        <TextBlock Style="{StaticResource Caption}" Margin="20,3,0,0"
+                                   Text="Shows a thin line under each target on the gadget. It is full when a check starts and empties at the end of the target's interval; its color is the color of the target's status dot (last result)."/>
                     </StackPanel>
-                    <Button Grid.Column="1" Content="Open log" Click="OpenLog_Click" VerticalAlignment="Top"
-                            Style="{StaticResource SecondaryButton}" Height="28" Padding="14,0" Margin="16,0,0,0"
-                            ToolTip="Open gadget.log with the default app"/>
+                    <StackPanel Grid.Column="2">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Settings file" FontWeight="SemiBold"/>
+                                <TextBlock Style="{StaticResource Caption}" Margin="0,3,0,0"
+                                           Text="Opens settings.json in your text editor. The running gadget overwrites this file: to edit it, open it here, choose Exit in the tray menu, then change and save it and start the gadget again."/>
+                            </StackPanel>
+                            <Button Grid.Column="1" Content="Show settings file" Click="OpenSettingsFile_Click" VerticalAlignment="Top"
+                                    Style="{StaticResource SecondaryButton}" Height="28" Padding="14,0" Margin="16,0,0,0"
+                                    ToolTip="Open settings.json with the default text editor"/>
+                        </Grid>
+                        <Grid Margin="0,12,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <CheckBox x:Name="DiagnosticLogCheck" Content="Write diagnostics log" FontWeight="SemiBold"
+                                          IsChecked="False" Click="DiagnosticLogCheck_Click" VerticalContentAlignment="Center"
+                                          ToolTip="Record window-management events (desktop hosting, Win+D) in a log file for troubleshooting"/>
+                                <TextBlock x:Name="DiagnosticLogCaption" Style="{StaticResource Caption}" Margin="20,3,0,0"
+                                           Text="Records window-management events (desktop hosting, Win+D handling, click actions) for troubleshooting. Off by default; nothing is written while it is off."/>
+                            </StackPanel>
+                            <Button Grid.Column="1" Content="Open log" Click="OpenLog_Click" VerticalAlignment="Top"
+                                    Style="{StaticResource SecondaryButton}" Height="28" Padding="14,0" Margin="16,0,0,0"
+                                    ToolTip="Open gadget.log with the default app"/>
+                        </Grid>
+                    </StackPanel>
                 </Grid>
             </StackPanel>
         </Border>

@@ -20,6 +20,7 @@ namespace ConnectivityGadget
             TargetList.ItemsSource = _targets;
 
             // Initialize the options from the gadget's current state.
+            StartupCheck.IsChecked = Services.StartupService.IsEnabled;
             TopmostCheck.IsChecked = owner?.Topmost == true;
             CountdownCheck.IsChecked = (owner as MainWindow)?.ShowIntervalCountdown == true;
             DiagnosticLogCheck.IsChecked = (owner as MainWindow)?.DiagnosticLogEnabled == true;
@@ -33,6 +34,25 @@ namespace ConnectivityGadget
         }
 
         private MainWindow? Gadget => _owner as MainWindow;
+
+        private void StartupCheck_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                Services.StartupService.SetEnabled(StartupCheck.IsChecked == true);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, "Could not change \"Start with Windows\":\n\n" + ex.Message,
+                    "Settings", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            StartupCheck.IsChecked = Services.StartupService.IsEnabled;
+        }
+
+        private void OpenSettingsFile_Click(object sender, RoutedEventArgs e)
+        {
+            Gadget?.OpenSettingsFile(this);
+        }
 
         private void TopmostCheck_Click(object sender, RoutedEventArgs e)
         {

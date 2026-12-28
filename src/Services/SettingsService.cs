@@ -64,6 +64,9 @@ namespace ConnectivityGadget.Services
             _filePath = Path.Combine(dir, "settings.json");
         }
 
+        /// <summary>Full path of settings.json.</summary>
+        public string FilePath => _filePath;
+
         public AppConfig Load()
         {
             if (!File.Exists(_filePath))
