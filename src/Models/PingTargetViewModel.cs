@@ -82,7 +82,7 @@ namespace ConnectivityGadget.Models
 
         /// <summary>Tooltip of the target's row on the gadget.</summary>
         public string ToolTipText =>
-            HasClickAction ? _host + "\nDouble-click: " + _clickAction : _host;
+            (HasClickAction ? _host + "\nDouble-click: " + _clickAction : _host) + "\nRight-click: summary";
 
         /// <summary>Text shown on the gadget: the alias if defined, else the address.</summary>
         public string DisplayName => string.IsNullOrEmpty(_alias) ? _host : _alias;
@@ -110,6 +110,9 @@ namespace ConnectivityGadget.Models
         /// addresses never share or inherit history.</summary>
         internal Queue<bool> Samples { get; } = new();
 
+        /// <summary>Totals shown in the Summary window.</summary>
+        public TargetStatistics Statistics { get; } = new();
+
         /// <summary>Incremented whenever the address or mode changes. A check
         /// started under an older generation discards its result.</summary>
         internal int Generation { get; private set; }
@@ -124,6 +127,7 @@ namespace ConnectivityGadget.Models
         {
             Generation++;
             Samples.Clear();
+            Statistics.Reset();
             StatusColor = Brushes.Gray;
             GlowEffect.Color = Colors.Gray;
             LatencyText = "-- ms";
@@ -288,6 +292,7 @@ namespace ConnectivityGadget.Models
 
         private void ApplySuccess(int latency)
         {
+            Statistics.AddSuccess(latency);
             LatencyText = $"{latency} ms";
 
             var brush = ColorForLatency(latency, _timeoutMs);
@@ -299,6 +304,7 @@ namespace ConnectivityGadget.Models
 
         private void ApplyFailure()
         {
+            Statistics.AddFailure();
             LatencyText = "Timeout";
             StatusColor = Brushes.Red;
             GlowEffect.Color = Colors.Red;

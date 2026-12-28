@@ -12,6 +12,7 @@
 #define RepoUrl "https://github.com/mohtashami740/connectivity_gadget"
 ; Name of the single-instance mutex created in src/App.xaml.cs.
 #define AppMutexName "ConnectivityGadgetSingleInstance"
+#define RunKey "Software\Microsoft\Windows\CurrentVersion\Run"
 
 [Setup]
 ; Never change AppId: upgrades, the uninstaller and winget identify the app by it.
@@ -42,8 +43,13 @@ WizardStyle=modern
 CloseApplications=force
 RestartApplications=no
 
+; The app can change the start at sign-in too (Settings > Start with Windows),
+; so the current registry value counts, not the choice of the last installation.
+UsePreviousTasks=no
+
 [Tasks]
-Name: startup; Description: "Start {#AppName} when I sign in to Windows"; Flags: unchecked
+Name: startup; Description: "Start {#AppName} when I sign in to Windows"; Flags: unchecked; Check: not StartsAtSignIn
+Name: keepstartup; Description: "Start {#AppName} when I sign in to Windows"; Check: StartsAtSignIn
 
 [Files]
 Source: "..\publish\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
@@ -52,8 +58,8 @@ Source: "..\publish\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
 
 [Registry]
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "ConnectivityGadget"; ValueData: """{app}\{#AppExe}"""; Tasks: startup; Flags: uninsdeletevalue
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "ConnectivityGadget"; Tasks: not startup; Flags: deletevalue
+Root: HKCU; Subkey: "{#RunKey}"; ValueType: string; ValueName: "ConnectivityGadget"; ValueData: """{app}\{#AppExe}"""; Tasks: startup keepstartup; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "{#RunKey}"; ValueType: none; ValueName: "ConnectivityGadget"; Tasks: not (startup or keepstartup); Flags: deletevalue
 
 [Run]
 ; Interactive install: offer to start the gadget.
@@ -68,6 +74,11 @@ var
 function IsGadgetRunning: Boolean;
 begin
   Result := CheckForMutexes('{#AppMutexName}');
+end;
+
+function StartsAtSignIn: Boolean;
+begin
+  Result := RegValueExists(HKCU, '{#RunKey}', 'ConnectivityGadget');
 end;
 
 function InitializeSetup: Boolean;
@@ -86,7 +97,14 @@ end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   ResultCode, I: Integer;
+  Command: String;
 begin
+  // Also remove a start at sign-in that was turned on in the app.
+  if (CurUninstallStep = usUninstall) and
+     RegQueryStringValue(HKCU, '{#RunKey}', 'ConnectivityGadget', Command) and
+     (CompareText(Command, ExpandConstant('"{app}\{#AppExe}"')) = 0) then
+    RegDeleteValue(HKCU, '{#RunKey}', 'ConnectivityGadget');
+
   if (CurUninstallStep = usUninstall) and IsGadgetRunning then
   begin
     Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#AppExe}', '',
