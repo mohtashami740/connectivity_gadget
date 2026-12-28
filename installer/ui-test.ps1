@@ -26,6 +26,7 @@ function Shot($w, $name) {
 $cfg = "$env:APPDATA\ConnectivityGadget\settings.json"; $exe = (Resolve-Path publish\ConnectivityGadget.exe).Path
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 New-Item -ItemType Directory -Force (Split-Path $cfg) | Out-Null
+function RunValue { (Get-ItemProperty $run -ErrorAction SilentlyContinue).ConnectivityGadget }
 function StartGadget([bool]$top) {
   @{ WindowLeft=60; WindowTop=60; WindowWidth=340; Topmost=$top; ShowIntervalCountdown=$true; TargetList=@(
     @{Address='127.0.0.1';Alias='Router';Mode='ping';IntervalSeconds=1;WindowSize=10;TimeoutMs=200;ClickAction=''},
@@ -51,10 +52,10 @@ $w = Win '^Settings$'; Assert $w 'settings window'; Shot $w 'settings'
 $c = El $w 'Start with Windows'; $tp = [Windows.Automation.TogglePattern]::Pattern
 Assert ($c.GetCurrentPattern($tp).Current.ToggleState -eq 'Off') 'start with Windows is off'
 $c.GetCurrentPattern($tp).Toggle(); Start-Sleep 1
-if ($c.GetCurrentPattern($tp).Current.ToggleState -ne 'On' -or -not (Get-ItemProperty $run).ConnectivityGadget) { Click $c }
-Assert ((Get-ItemProperty $run).ConnectivityGadget -eq "`"$exe`"") 'start with Windows writes the registry value'
+if ($c.GetCurrentPattern($tp).Current.ToggleState -ne 'On' -or -not (RunValue)) { Click $c }
+Assert ((RunValue) -eq "`"$exe`"") 'start with Windows writes the registry value'
 Assert ($c.GetCurrentPattern($tp).Current.ToggleState -eq 'On') 'checkbox stays on'
-Click $c; Assert (-not (Get-ItemProperty $run).ConnectivityGadget) 'turning it off removes the value'
+Click $c; Assert (-not (RunValue)) 'turning it off removes the value'
 Press (El $w 'Show settings file'); Start-Sleep 4
 $n = Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'settings\.json' }; $n | ForEach-Object { Write-Host "EDITOR $($_.Name) :: $($_.CommandLine)" }
 Assert $n 'settings file opened in an editor'

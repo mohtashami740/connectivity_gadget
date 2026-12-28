@@ -31,7 +31,8 @@ jobs:
       - name: TEMPORARY UI test
         shell: pwsh
         timeout-minutes: 3
-        run: ./installer/ui-test.ps1
+        run: |
+          try { ./installer/ui-test.ps1 } finally { Stop-Process -Name ConnectivityGadget -Force -ErrorAction SilentlyContinue }
 
       # Inno Setup 6 is preinstalled on the GitHub Windows machines.
       - name: Build and test installer
