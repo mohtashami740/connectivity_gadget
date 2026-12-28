@@ -2,7 +2,7 @@
 
 ## Connectivity Gadget
 
-**Version covered:** 1.13.0 (Git tag `v1.13.0`); first released version: 1.9.0
+**Version covered:** 1.14.0 (Git tag `v1.14.0`); first released version: 1.9.0
 **Platform:** Microsoft Windows 10/11 (x64), .NET 10 (WPF)
 **Repository:** https://github.com/mohtashami740/connectivity_gadget (source in `src/`)
 
@@ -102,6 +102,8 @@ Technical desktop users who want at-a-glance visibility of network/service healt
 | FR-1.6 | The window carries `WS_EX_TOOLWINDOW` and `WS_EX_NOACTIVATE` (not in Alt+Tab, does not take focus). |
 | FR-1.7 | **Interval countdown** (global option *Show interval countdown*, default off): when enabled, each target row shows a 2 px line under its content. The line is full when a check of that target starts and shrinks linearly to zero at *check start + interval*. Its color is the target's status-dot color (FR-1.4), i.e. the result of the last completed check (gray before the first result); it changes when a new result arrives. If the interval ends while a check is still running, the line stays empty until the next check starts. A faint track shows the full length. The animation is limited to 20 frames per second and does not run while the option is off. |
 | FR-1.8 | **Mouse on a target row:** a double-click runs the target's click action (FR-2.10), if one is defined; without an action it does nothing. Press and drag moves the gadget; a single click does nothing else. Targets are edited only in the Settings window (FR-3.4). Rows with a click action show a hand cursor; the row tooltip shows the address and, if defined, "Double-click: <action>". |
+| FR-1.9 | **Summary window:** a right-click on a target row opens a window with the totals of that target, updated live: **Sent** (completed checks), **Received** (successful checks), **Loss** (failed checks in percent of sent, one decimal), **Jitter** (average absolute latency difference between successive successful checks, in ms; failed checks in between are skipped) and **Elapsed time** (DD:HH:MM:SS) since the gadget was started, the target was added or the last reset. Loss and jitter show "–" while there is no data. There is one Summary window; a right-click on another target switches it. It closes when its target is deleted. |
+| FR-1.10 | **Reset** in the Summary window sets the totals and the elapsed time of that target to zero, without confirmation. The connection percentage is not affected. Changing the address or mode of a target also resets its totals. The totals are not saved. |
 
 ### 3.3 Targets and Checks (FR-2)
 Each target has an address and these settings (edited in the New/Edit window, FR-3.7, opened from the Settings window):
@@ -136,6 +138,8 @@ Check semantics:
 | FR-3.4 | **Edit**, double-clicking a row, or Enter on the selected row opens the Edit window for the selected target; on OK the changes apply immediately and settings are saved. |
 | FR-3.5 | **Delete** (or the Delete key) asks "Delete target "<name>"?" (Yes/No, default No; the address is added when an alias is shown). On Yes the target is removed, the next row is selected and settings are saved. Deleting the last target leaves the gadget visible with the empty-state hint (FR-1.3). |
 | FR-3.6 | **Options** card: **Always on top** checkbox, initialized from the gadget's state, applied immediately and saved, with a description that leaving it off keeps the gadget visible after Win+D; and **Show interval countdown** checkbox (FR-1.7), initialized from the gadget's state, applied immediately and saved; and **Write diagnostics log** checkbox (FR-7), initialized from the gadget's state, applied immediately and saved, with a description that shows the log file path, and an **Open log** button next to it, which opens `gadget.log` with the default app — while logging is off this is the log of an earlier run, if one exists; if there is no file it says that logging is off, or that no file exists yet. Footer: **About** opens the About window (FR-8); **Close** closes the window (also Esc). |
+| FR-3.6a | **Start with Windows** (Options card, off by default): stored for the current user in the registry (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, value `ConnectivityGadget`), shared with the installer. Shown as on only if the entry starts this copy of the program and is not switched off in Task Manager. |
+| FR-3.6b | **Show settings file** (Options card): saves the settings and opens `settings.json` with the program that opens `.txt` files, or Notepad if there is none. The gadget does not read changes made while it is running and overwrites them; the window explains how to edit the file. |
 | FR-3.7 | **New / Edit target window** (title "New target" / "Edit target", 560 px wide, height sized to content, modal, centered on the Settings window). Cards: **Target** (Address, Alias (optional), Mode Auto / Ping / URL), **Checking** (Interval (s), Intervals in window, Timeout (ms), and a live **status colors** legend showing the latency limits of each color for the entered timeout) and **Action on double-click (optional)** (monospace field with help on `%s`, `%a`, `%%` and an example). Buttons **OK** (default) and **Cancel** (Esc). New targets start with Mode Auto and the ping defaults; editing starts with the target's values (Mode shows Auto when the stored mode equals the auto-detected one). Only one New/Edit window can be open at a time. |
 | FR-3.8 | **Defaults follow the mode:** when the effective mode changes (address typed in Auto mode, or the Mode box), the interval and timeout are set to the new mode's defaults (FR-2.3, FR-2.4a) if they still hold the previous mode's defaults; values the user changed are kept. |
 | FR-3.9 | **Validation:** the address is required; in URL mode it must be an absolute `http://` or `https://` URL; in ping mode it must not be a URL nor contain spaces or `/`. Interval 1–3600, window 2–600 and timeout 50–30000 must be whole numbers in range. Each problem is shown in red under its field (the "address required" message only after something was typed in the Address box, so a new, empty window shows no error), and **OK** is disabled until all fields are valid. |
@@ -262,6 +266,8 @@ PingTargetViewModel (runtime only)
 | D26 | Lower timeout limit 50 ms; defaults 200 ms (ping) / 600 ms (URL), interval 5 s / 30 s | Requested defaults for fast detection; the timeout covers the name lookup (ping) and connection setup (URL), so slow lookups or first HTTPS connections can need a larger value |
 | D27 | Diagnostics log optional and off by default (since 1.12.0); the keyboard hook keeps running when it is off | The log is only needed for troubleshooting Win+D; by default the app writes no files besides its settings. The hook drives Win+D handling, not just logging |
 | D28 | Per-user Inno Setup installer besides the zip; settings are kept on uninstall | Start menu shortcut, uninstaller and silent installation for winget without administrator rights |
+| D29 | The settings file is opened with the `.txt` program, not the `.json` one | `.json` files often belong to a browser or to no program |
+| D30 | Installer takes the start at sign-in from the registry, not from the choice of the previous installation | An upgrade must not undo the setting made in the app |
 
 ---
 
@@ -295,6 +301,9 @@ PingTargetViewModel (runtime only)
 16. A target with click action `putty -ssh %s` starts PuTTY for its address when it is double-clicked on the gadget; a single click or dragging the gadget does not start it, and the gadget never opens the Edit window. Double-clicking a row in the Settings window opens Edit. An action whose program does not exist shows a warning with the expanded command.
 17. Settings from 1.10.0 are loaded unchanged (intervals and timeouts are kept; no click actions).
 18. On a fresh install, or with settings from 1.11.x, *Write diagnostics log* is off and no `gadget.log` is written (an old file stays unchanged; Win+D handling still works). Turning it on creates/updates `gadget.log` at once (Open log shows the "turned on" line); turning it off stops writing; the setting survives a restart.
+19. A right-click on a target opens its Summary window with live values; **Reset** sets them to zero and leaves the connection percentage unchanged.
+20. *Start with Windows* starts the gadget at the next sign-in; an upgrade with the installer keeps the setting and uninstalling removes the entry.
+21. *Show settings file* opens `settings.json` in the default text editor.
 
 ---
 
@@ -309,6 +318,7 @@ PingTargetViewModel (runtime only)
 | 1.12.0 | 2026-12-06 | `v1.12.0` | Diagnostics log is optional (Settings → Options → *Write diagnostics log*), off by default; *Open log* button in Settings. |
 | 1.12.1 | 2026-12-06 | `v1.12.1` | Tray menu: *Open diagnostics log…* removed (the log is opened with *Open log* in Settings). |
 | 1.13.0 | 2026-12-27 | `v1.13.0` | Per-user installer with optional start at sign-in; .NET 10 instead of .NET 8 (out of support). |
+| 1.14.0 | 2026-12-28 | `v1.14.0` | Summary window per target with reset; *Start with Windows* and *Show settings file* in Settings; upgrades keep the start at sign-in setting. |
 
 ### 8.1 Development History
 How the product reached its current state (each step was implemented, reviewed by the user on Windows and merged through a pull request):
@@ -325,6 +335,7 @@ How the product reached its current state (each step was implemented, reviewed b
 | 8 | 1.11.1 | Click action moved to double-click on the gadget; editing only in Settings; README screenshots (renderings of the window layouts). |
 | 9 | 1.12.0 / 1.12.1 | Diagnostics log made optional and off by default, with an *Open log* button in Settings; the tray *Open diagnostics log…* item removed. |
 | 10 | 1.13.0 | Per-user installer, tested automatically on every pull request; move to .NET 10; preparation for winget (`doc/winget.md`). |
+| 11 | 1.14.0 | Summary window (right-click on a target), *Start with Windows*, *Show settings file*. |
 
 ### 8.2 Build and Release Process
 | ID | Requirement |
