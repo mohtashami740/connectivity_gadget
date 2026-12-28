@@ -51,8 +51,7 @@ Click (El $g ([string][char]0x2699))
 $w = Win '^Settings$'; Assert $w 'settings window'; Shot $w 'settings'
 $c = El $w 'Start with Windows'; $tp = [Windows.Automation.TogglePattern]::Pattern
 Assert ($c.GetCurrentPattern($tp).Current.ToggleState -eq 'Off') 'start with Windows is off'
-$c.GetCurrentPattern($tp).Toggle(); Start-Sleep 1
-if ($c.GetCurrentPattern($tp).Current.ToggleState -ne 'On' -or -not (RunValue)) { Click $c }
+Click $c
 Assert ((RunValue) -eq "`"$exe`"") 'start with Windows writes the registry value'
 Assert ($c.GetCurrentPattern($tp).Current.ToggleState -eq 'On') 'checkbox stays on'
 Click $c; Assert (-not (RunValue)) 'turning it off removes the value'
